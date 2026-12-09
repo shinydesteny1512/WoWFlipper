@@ -1,0 +1,8 @@
+## Interface: 120107, 120105, 16001, 50504, 38000, 20506, 11508, 11509
+## Title: WoWFlipper Exporter
+## Notes: Exports completed and saved Auctionator scans for WoWFlipper.
+## Version: 1.0.7
+## Dependencies: Auctionator
+## SavedVariables: WOWFLIPPER_EXPORT, WOWFLIPPER_STATE
+
+Exporter.lua

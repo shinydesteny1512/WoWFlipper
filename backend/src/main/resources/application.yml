@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: wowflipper
+  datasource:
+    url: ${WOWFLIPPER_DB_URL:jdbc:postgresql://localhost:5432/wowflipper}
+    username: ${WOWFLIPPER_DB_USER:wowflipper}
+    password: ${WOWFLIPPER_DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        reWriteBatchedInserts: true
+  flyway:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 500
+        order_inserts: true
+
+server:
+  address: 127.0.0.1
+  port: 8080
+
+wowflipper:
+  blizzard:
+    client-id: ${WOWFLIPPER_BNET_CLIENT_ID:}
+    client-secret: ${WOWFLIPPER_BNET_CLIENT_SECRET:}
+    region: ${WOWFLIPPER_BNET_REGION:eu}
+    locale: ${WOWFLIPPER_BNET_LOCALE:en_US}
+  export:
+    path: ${WOWFLIPPER_EXPORT_PATH:}
+  market:
+    auction-house-cut: ${WOWFLIPPER_AH_CUT:0.05}
+    minimum-roi: ${WOWFLIPPER_MINIMUM_ROI:0.10}
+    stale-after: PT24H
+
+springdoc:
+  swagger-ui:
+    path: /docs
+

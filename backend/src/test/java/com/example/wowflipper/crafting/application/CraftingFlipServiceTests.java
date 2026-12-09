@@ -1,0 +1,70 @@
+package com.example.wowflipper.crafting.application;
+
+import com.example.wowflipper.crafting.infrastructure.CraftingMarketRepository;
+import com.example.wowflipper.crafting.infrastructure.CraftingMarketRow;
+import com.example.wowflipper.shared.CraftingReagent;
+import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingContext;
+import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipeEntity;
+import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipeJpaRepository;
+import com.example.wowflipper.snapshot.infrastructure.persistence.DailyPriceHistoryJpaRepository;
+import com.example.wowflipper.snapshot.infrastructure.persistence.PriceBaselineProjection;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CraftingFlipServiceTests {
+    private final CraftingRecipeJpaRepository recipes = mock(CraftingRecipeJpaRepository.class);
+    private final CraftingMarketRepository market = mock(CraftingMarketRepository.class);
+    private final DailyPriceHistoryJpaRepository history = mock(DailyPriceHistoryJpaRepository.class);
+
+    @Test
+    void calculatesCraftingProfitFromBuyoutCostAndSevenDayMedian() {
+        // given
+        CraftingContext context = mock(CraftingContext.class);
+        when(context.getRealmKey()).thenReturn("Realm");
+        when(context.getGameBuild()).thenReturn("16001");
+        when(recipes.findLatestContext()).thenReturn(context);
+        when(recipes.findForProfessions("Realm", "16001", List.of(164))).thenReturn(List.of(
+                new CraftingRecipeEntity("Realm", "16001", 164, "Blacksmithing", "42", "Steel Sword",
+                        123, 2, true, List.of(new CraftingReagent(456, 5)))));
+        CraftingMarketRow output = marketRow("output", 123, "Steel Sword", 1_000L);
+        CraftingMarketRow reagent = marketRow("reagent", 456, "Steel Bar", 100L);
+        when(reagent.getAvailableQuantity()).thenReturn(50L);
+        when(market.findLatestItemsByItemIds(Set.of(123, 456))).thenReturn(List.of(output, reagent));
+        PriceBaselineProjection baseline = mock(PriceBaselineProjection.class);
+        when(baseline.getItemKey()).thenReturn("output");
+        when(baseline.getHistoryDays()).thenReturn(7L);
+        when(baseline.getMedianPriceCopper()).thenReturn(BigDecimal.valueOf(10_000));
+        when(history.findLatestMedianPriceBaselines(List.of("output"),
+                java.time.LocalDate.now().minusDays(7), java.time.LocalDate.now())).thenReturn(List.of(baseline));
+        CraftingFlipService service = new CraftingFlipService(recipes, market, history, 0.05, 0.10);
+
+        // when
+        var result = service.flips(List.of(164), 0, 25);
+
+        // then
+        assertEquals(1, result.total());
+        assertEquals(500, result.items().getFirst().materialCostCopper());
+        assertEquals(19_000, result.items().getFirst().netRevenueCopper());
+        assertEquals(18_500, result.items().getFirst().expectedProfitCopper());
+        assertEquals(37.0, result.items().getFirst().roi(), 0.0001);
+        assertEquals("output", result.items().getFirst().outputItemKey());
+    }
+
+    private CraftingMarketRow marketRow(String key, int itemId, String name, Long buyout) {
+        CraftingMarketRow row = mock(CraftingMarketRow.class);
+        when(row.getItemKey()).thenReturn(key);
+        when(row.getItemId()).thenReturn(itemId);
+        when(row.getItemName()).thenReturn(name);
+        when(row.getBuyoutPriceCopper()).thenReturn(buyout);
+        when(row.getCompletedAt()).thenReturn(Instant.parse("2026-12-09T12:00:00Z"));
+        return row;
+    }
+}

@@ -1,0 +1,356 @@
+import { createBrowserRouter, isRouteErrorResponse, Link, Outlet, useLoaderData, useLocation, useRevalidator, useRouteError, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { api } from "./api/client";
+import type { CraftingPageData, CraftingProfession, FlipCandidate, FlipCriteria, FlipPage, ItemPage as ItemPageData, MarketCategory, MarketItem, PriceHistoryPoint, SnapshotStatus, SnapshotSyncProgress } from "./types";
+import { ErrorState } from "./shared/ui/ErrorState";
+import { LoadingState } from "./shared/ui/LoadingState";
+import { MarketTable } from "./shared/ui/MarketTable";
+import { ItemIcon } from "./shared/ui/ItemIcon";
+import { ItemName } from "./shared/ui/ItemName";
+import { displayClassName, displaySubclassName } from "./features/market/categoryLabels";
+import { Price } from "./shared/ui/Price";
+import { PriceHistoryChart } from "./shared/ui/PriceHistoryChart";
+import { SnapshotBadge } from "./shared/ui/SnapshotBadge";
+import { formatDate, formatRoi, formatMoney } from "./shared/ui/format";
+import { resolveProfessionSelection } from "./features/crafting/professionSelection";
+
+async function rootLoader() {
+  return { snapshot: await api.latestSnapshot() };
+}
+
+async function dashboardLoader() {
+  const [snapshot, flips, criteria] = await Promise.all([api.latestSnapshot(), api.flips(), api.flipCriteria()]);
+  return { snapshot, flips, criteria };
+}
+
+async function marketLoader({ request }: { request: Request }) {
+  const url = new URL(request.url);
+  const params = new URLSearchParams();
+  for (const key of ["q", "classId", "subclassId", "sort", "page"]) {
+    const value = url.searchParams.get(key);
+    if (value) params.set(key, value);
+  }
+  const [items, categories] = await Promise.all([api.items(params, request.signal), api.categories()]);
+  return { items, categories, params };
+}
+
+async function itemLoader({ params }: { params: Record<string, string | undefined> }) {
+  const itemKey = params.itemKey;
+  if (!itemKey) throw new Response("Item key is required", { status: 400 });
+  const [item, history] = await Promise.all([api.item(itemKey), api.history(itemKey)]);
+  return { item, history };
+}
+
+async function flipsLoader({ request }: { request: Request }) {
+  const search = new URL(request.url).searchParams;
+  const requestedSize = Number(search.get("size"));
+  const size = [25, 50, 100].includes(requestedSize) ? requestedSize : 25;
+  const requestedPage = Number(search.get("page"));
+  const page = Number.isInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0;
+  const includeRisky = search.get("includeRisky") === "true";
+  const flipParams = new URLSearchParams({ page: String(page), size: String(size), includeRisky: String(includeRisky) });
+  const [snapshot, flips, criteria] = await Promise.all([api.latestSnapshot(), api.flips(flipParams), api.flipCriteria()]);
+  return { snapshot, flips, criteria };
+}
+
+function savedProfessions(): number[] | null {
+  try {
+    const stored = localStorage.getItem("wowflipper.crafting.professions");
+    return stored === null ? null : JSON.parse(stored) as number[];
+  } catch { return null; }
+}
+
+async function craftingLoader({ request }: { request: Request }) {
+  const search = new URL(request.url).searchParams;
+  const professions = await api.craftingProfessions();
+  const selected = resolveProfessionSelection(professions, search, savedProfessions());
+  const page = Math.max(0, Number(search.get("page")) || 0);
+  const sizeValue = Number(search.get("size"));
+  const size = [25, 50, 100].includes(sizeValue) ? sizeValue : 25;
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  selected.forEach((id) => params.append("professionIds", String(id)));
+  const flips = await api.craftingFlips(params);
+  return { professions, flips: flips as CraftingPageData };
+}
+
+function SnapshotSyncButton() {
+  const revalidator = useRevalidator();
+  const [syncing, setSyncing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [progress, setProgress] = useState<SnapshotSyncProgress | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!syncing) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [syncing]);
+
+  async function sync() {
+    setSyncing(true);
+    setRefreshing(false);
+    setMessage("");
+    setError("");
+    setProgress(null);
+    let keepPolling = true;
+    let observedRunningSync = false;
+    const syncRequest = api.syncSnapshot();
+    const pollTask = (async () => {
+      while (keepPolling) {
+        try {
+          const status = await api.snapshotSyncProgress();
+          if (status.state === "running") {
+            observedRunningSync = true;
+            setProgress(status);
+          } else if (observedRunningSync) {
+            setProgress(status);
+            return;
+          }
+        } catch {
+          // Keep the main sync request alive; its response still carries any API error.
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 750));
+      }
+    })();
+    try {
+      const result = await syncRequest;
+      keepPolling = false;
+      await pollTask;
+      setMessage(result.status === "imported" ? `${result.itemCount.toLocaleString("en-US")} items synchronized` : "Snapshot is already up to date");
+      setRefreshing(true);
+      await revalidator.revalidate();
+    } catch (reason) {
+      keepPolling = false;
+      await pollTask;
+      setError(reason instanceof Error ? reason.message : "Synchronization failed");
+      const finalStatus = await api.snapshotSyncProgress().catch(() => null);
+      if (finalStatus) setProgress(finalStatus);
+    } finally {
+      setRefreshing(false);
+      setSyncing(false);
+    }
+  }
+
+  const elapsedSeconds = progress?.startedAt
+    ? Math.max(0, Math.floor((now - Date.parse(progress.startedAt)) / 1000))
+    : 0;
+  const progressMessage = refreshing
+    ? "Import complete · refreshing market data"
+    : progress?.message ?? "Backend is preparing synchronization …";
+
+  return <div className="sync-control">
+    <button className="button button--primary" onClick={sync} disabled={syncing}>
+      <span className={syncing ? "spinner spinner--small" : "sync-icon"}>{syncing ? "" : "↻"}</span>
+      {refreshing ? "Refreshing view …" : syncing ? "Synchronizing …" : "Sync snapshot"}
+    </button>
+    {syncing ? <div className="sync-monitor" role="status" aria-live="polite">
+      <div className="sync-monitor__heading"><span>{progressMessage}</span><span>{elapsedSeconds}s</span></div>
+      <progress max={100} value={refreshing ? 100 : progress?.progressPercent ?? 0} aria-label="Synchronization progress"/>
+      {progress && progress.total > 0 && <small>{progress.processed.toLocaleString("en-US")} / {progress.total.toLocaleString("en-US")}</small>}
+      {progress && progress.priceAnomalyCount > 0 && <small className="sync-monitor__warning">{progress.priceAnomalyCount} potential price anomalies flagged</small>}
+    </div> : (message || error) && <span className={error ? "sync-message sync-message--error" : "sync-message"} role={error ? "alert" : "status"}>{error || message}</span>}
+  </div>;
+}
+
+function RootLayout() {
+  const { snapshot } = useLoaderData() as { snapshot: SnapshotStatus };
+  const location = useLocation();
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <Link to="/" className="brand"><span className="brand-mark">W</span><span>WoW<span className="brand-accent">Flipper</span><small>MARKET INTELLIGENCE</small></span></Link>
+      <div className="nav-label">AUCTION HOUSE</div>
+      <nav className="main-nav" aria-label="Main navigation">
+        <Link className={location.pathname === "/" ? "nav-link active" : "nav-link"} to="/"><span>◫</span>Overview</Link>
+        <Link className={location.pathname.startsWith("/market") || location.pathname.startsWith("/items") ? "nav-link active" : "nav-link"} to="/market"><span>▤</span>Browse market</Link>
+        <Link className={location.pathname === "/flips" ? "nav-link active" : "nav-link"} to="/flips"><span>↗</span>Flip opportunities</Link>
+        <Link className={location.pathname === "/crafting" ? "nav-link active" : "nav-link"} to="/crafting"><span>⚒</span>Crafting flips</Link>
+      </nav>
+      <div className="sidebar-footer"><div className="connection-indicator"><span className="status-dot"/>Local database</div><small>Available on this PC only</small></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="breadcrumb">WoWFlipper <span>/</span> {location.pathname === "/" ? "Overview" : location.pathname.startsWith("/market") ? "Market" : location.pathname.startsWith("/items") ? "Item" : "Flip opportunities"}</div><div className="topbar-right"><SnapshotBadge snapshot={snapshot}/><SnapshotSyncButton/></div></header>
+      {snapshot.priceAnomalyCount ? <section className="price-anomaly-notice" role="alert">
+        <div><strong>Potential price manipulation detected</strong><p>{snapshot.priceAnomalyCount} item{snapshot.priceAnomalyCount === 1 ? "" : "s"} had prices outside the normal range. Suspicious buyouts are excluded from flips, and outlier daily lows are excluded from price history.</p></div>
+        {snapshot.priceAnomalies?.length ? <ul>{snapshot.priceAnomalies.slice(0, 8).map((anomaly) => <li key={anomaly.itemKey}>
+          <Link to={`/items/${encodeURIComponent(anomaly.itemKey)}`}>{anomaly.name}</Link>
+          <span>{anomaly.priceAnomalyType === "LOW_PRICE" ? "Buyout below 50% of baseline" : anomaly.priceAnomalyType === "HIGH_PRICE" ? "Buyout above 3× baseline" : anomaly.bidAnomalyType === "HIGH_PRICE" ? "Next bid above 3× baseline" : "Historical price outlier"}</span>
+          {anomaly.bidAnomalyType != null && <small><Price copper={anomaly.bidPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
+          {anomaly.priceAnomalyType != null && anomaly.buyoutPriceCopper != null && anomaly.referencePriceCopper != null && <small><Price copper={anomaly.buyoutPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
+          {anomaly.excludedHistoryPointCount > 0 && <small>{anomaly.excludedHistoryPointCount} daily low(s) excluded; {anomaly.historyAnomalyDay} price <Price copper={anomaly.historyAnomalyPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
+        </li>)}</ul> : null}
+        {snapshot.priceAnomalyCount > (snapshot.priceAnomalies?.length ?? 0) && <small>Showing {snapshot.priceAnomalies?.length ?? 0} of {snapshot.priceAnomalyCount} flagged items.</small>}
+      </section> : null}
+      <div className="page-content"><Outlet /></div>
+    </main>
+  </div>;
+}
+
+function RootErrorBoundary() {
+  const error = useRouteError();
+  const message = isRouteErrorResponse(error) ? error.statusText || `HTTP ${error.status}` : error instanceof Error ? error.message : "Unknown error";
+  return <div className="standalone-error"><ErrorState message={`WoWFlipper could not load backend data. ${message}`} /></div>;
+}
+
+function DashboardPage() {
+  const { snapshot, flips, criteria } = useLoaderData() as { snapshot: SnapshotStatus; flips: FlipPage; criteria: FlipCriteria };
+  const totalProfit = flips.totalExpectedProfitCopper;
+  return <>
+    <section className="page-heading"><div><div className="eyebrow">YOUR REALM MARKET</div><h1>Overview</h1><p>Prices and opportunities from your latest completed auction house scan.</p></div><Link to="/market" className="button button--quiet">Browse market <span>→</span></Link></section>
+    {snapshot.status === "empty" ? <div className="welcome-panel"><div className="welcome-icon">⌕</div><div><h2>Your first snapshot is missing</h2><p>Run a full Auctionator scan in WoW. Then save the SavedVariables with /reload or by logging out, and sync them here.</p></div></div> : <>
+      <section className="metric-grid">
+        <MetricCard label="Scanned items" value={(snapshot.itemCount ?? 0).toLocaleString("en-US")} detail={`${snapshot.realm} · Build ${snapshot.gameBuild}`} icon="▤"/>
+        <MetricCard label="Flip opportunities" value={flips.total.toLocaleString("en-US")} detail={`${formatRoi(criteria.minimumRoi)} minimum ROI after fees`} icon="↗" tone="green"/>
+        <MetricCard label="Expected profit" value={formatMoney(totalProfit)} detail="Combined potential profit per item" icon="◈" tone="gold"/>
+      </section>
+      <section className="content-card"><div className="section-heading"><div><div className="eyebrow">RECENTLY SCANNED</div><h2>Top flip opportunities</h2></div><Link to="/flips" className="text-link">All opportunities <span>→</span></Link></div>
+        {flips.items.length ? <FlipTable flips={flips.items.slice(0, 8)} minimumRoi={criteria.minimumRoi}/> : <div className="empty-state">No matching opportunities yet. Check that your snapshot includes at least three previous trading days.</div>}
+      </section>
+      <p className="snapshot-note">Latest scan: {formatDate(snapshot.completedAt)}{snapshot.stale ? <span className="stale-inline"> · Data is more than 24 hours old</span> : null}</p>
+    </>}
+  </>;
+}
+
+function MetricCard({ label, value, detail, icon, tone = "blue" }: { label: string; value: string; detail: string; icon: string; tone?: string }) {
+  return <article className="metric-card"><span className={`metric-icon metric-icon--${tone}`}>{icon}</span><div className="metric-label">{label}</div><strong>{value}</strong><small>{detail}</small></article>;
+}
+
+function MarketPage() {
+  const { items, categories, params } = useLoaderData() as { items: ItemPageData; categories: MarketCategory[]; params: URLSearchParams };
+  const url = new URLSearchParams(params);
+  const selectedClass = Number(url.get("classId"));
+  const selectedSubclass = Number(url.get("subclassId"));
+  return <>
+    <section className="page-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h1>Browse market</h1><p>Realm prices organized by WoW auction house categories.</p></div><span className="result-count">{items.total.toLocaleString("en-US")} items</span></section>
+    <div className="market-layout">
+      <aside className="category-panel"><h2>Categories</h2><Link className={!selectedClass ? "category-link selected" : "category-link"} to="/market">All categories</Link>
+        {Array.from(new Map(categories.map((category) => [category.classId, category.className])).entries()).map(([id, name]) => <div key={id} className="category-group"><Link className={selectedClass === id ? "category-link selected" : "category-link"} to={`/market?classId=${id}`}>{displayClassName(id, name)}</Link>
+          {selectedClass === id && categories.filter((category) => category.classId === id).map((category) => <Link key={category.subclassId} className={selectedSubclass === category.subclassId ? "subcategory-link selected" : "subcategory-link"} to={`/market?classId=${id}&subclassId=${category.subclassId}`}>{displaySubclassName(id, category.subclassId, category.subclassName)}</Link>)}
+        </div>)}
+      </aside>
+      <section className="content-card market-card"><form className="market-toolbar" method="get"><label className="search-box"><span>⌕</span><input type="search" name="q" defaultValue={url.get("q") ?? ""} placeholder="Search items …" aria-label="Search items"/>{selectedClass > 0 && <input type="hidden" name="classId" value={selectedClass} />}{selectedSubclass > 0 && <input type="hidden" name="subclassId" value={selectedSubclass} />}</label><select name="sort" defaultValue={url.get("sort") ?? "name"} aria-label="Sort order"><option value="name">Name</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="quantity_desc">Availability</option></select><button className="button button--quiet" type="submit">Apply</button></form>
+        <MarketTable items={items.items}/>
+        {items.total > items.size && <div className="pagination"><span>Page {items.page + 1} of {Math.ceil(items.total / items.size)}</span><div><Link className={items.page === 0 ? "button button--quiet disabled" : "button button--quiet"} aria-disabled={items.page === 0} to={marketPageUrl(url, Math.max(items.page - 1, 0))}>Previous</Link><Link className="button button--quiet" to={marketPageUrl(url, items.page + 1)}>Next</Link></div></div>}
+      </section>
+    </div>
+  </>;
+}
+
+function marketPageUrl(params: URLSearchParams, page: number) {
+  const next = new URLSearchParams(params);
+  if (page === 0) next.delete("page"); else next.set("page", String(page));
+  return `/market?${next.toString()}`;
+}
+
+function ItemPage() {
+  const { item, history } = useLoaderData() as { item: MarketItem; history: PriceHistoryPoint[] };
+  return <>
+    <div className="eyebrow">{displayClassName(item.classId, item.className)} <span>›</span> {displaySubclassName(item.classId, item.subclassId, item.subclassName)}</div>
+    <section className="item-heading"><div className="item-title"><ItemIcon itemId={item.itemId} iconFileId={item.iconFileId} name={item.name} size="large"/><div><h1><ItemName name={item.name} quality={item.quality}/></h1><p>Item #{item.itemId} · Variant {item.itemKey}</p></div></div><Link to="/market" className="button button--quiet">← Back to market</Link></section>
+    <section className="item-metrics"><div className="content-card"><span className="metric-label">Current lowest price</span><strong className="large-price"><Price copper={item.unitPriceCopper}/></strong><small>Last scanned {formatDate(item.scannedAt)}</small></div><div className="content-card"><span className="metric-label">Available quantity</span><strong>{item.availableQuantity.toLocaleString("en-US")}</strong><small>Units in the latest scan</small></div></section>
+    <section className="content-card"><div className="section-heading"><div><div className="eyebrow">PRICE HISTORY</div><h2>Daily low prices</h2></div><span className="muted">Prices in gold, silver, and copper</span></div><PriceHistoryChart points={history}/></section>
+  </>;
+}
+
+function FlipsPage() {
+  const { snapshot, flips, criteria } = useLoaderData() as { snapshot: SnapshotStatus; flips: FlipPage; criteria: FlipCriteria };
+  const [, setSearchParams] = useSearchParams();
+  const firstItem = flips.total === 0 ? 0 : flips.page * flips.size + 1;
+  const lastItem = Math.min((flips.page + 1) * flips.size, flips.total);
+
+  function updateFlipSearch(updates: { page?: number; size?: number; includeRisky?: boolean }) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (updates.page !== undefined) next.set("page", String(updates.page));
+      if (updates.size !== undefined) next.set("size", String(updates.size));
+      if (updates.includeRisky !== undefined) next.set("includeRisky", String(updates.includeRisky));
+      return next;
+    });
+  }
+
+  return <>
+    <section className="page-heading"><div><div className="eyebrow">BUY · RESELL</div><h1>Flip opportunities</h1><p>Current low prices below the 7-day median, after a {`${(criteria.auctionHouseCut * 100).toLocaleString("en-US")} %`} auction house cut.</p></div><span className="result-count">{flips.total.toLocaleString("en-US")} opportunities</span></section>
+    {snapshot.status === "ready" && snapshot.stale && <div className="notice notice--warning">The latest snapshot is more than 24 hours old. Run a new scan in WoW and sync it here.</div>}
+    <section className="content-card"><div className="flip-rule"><span className="rule-icon">i</span><span>Flip criteria: positive expected profit and at least {formatRoi(criteria.minimumRoi)} ROI after auction house fees. At least three historical daily values are required. The maximum purchase price is the same for Buyout and Bid.</span></div>
+      <div className="flip-controls">
+        <label className="flip-risk-toggle"><input type="checkbox" checked={flips.includeRisky} onChange={(event) => updateFlipSearch({ page: 0, includeRisky: event.target.checked })}/><span>Show risky options (fewer than 10 available)</span></label>
+        <label className="flip-page-size">Items per page<select value={flips.size} onChange={(event) => updateFlipSearch({ page: 0, size: Number(event.target.value) })}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+      </div>
+      {flips.items.length ? <FlipTable flips={flips.items} minimumRoi={criteria.minimumRoi}/> : <div className="empty-state">There are currently no candidates that meet all criteria.</div>}
+      <div className="flip-pagination"><span>{firstItem}–{lastItem} of {flips.total.toLocaleString("en-US")}</span><div><button type="button" className="button button--quiet" disabled={flips.page === 0} onClick={() => updateFlipSearch({ page: flips.page - 1 })}>Previous</button><span>Page {flips.totalPages === 0 ? 0 : flips.page + 1} of {flips.totalPages}</span><button type="button" className="button button--quiet" disabled={flips.page + 1 >= flips.totalPages} onClick={() => updateFlipSearch({ page: flips.page + 1 })}>Next</button></div></div>
+    </section>
+  </>;
+}
+
+function FlipTable({ flips, minimumRoi }: { flips: FlipCandidate[]; minimumRoi: number }) {
+  return <div className="table-scroll"><table className="market-table flip-table"><thead><tr><th>Item</th><th className="numeric">Buyout</th><th className="numeric">Next bid</th><th className="numeric">Resell reference</th><th className="numeric">Profit / unit</th><th className="numeric">ROI</th><th className="numeric">Quantity</th></tr></thead><tbody>
+    {flips.map((flip) => <tr key={flip.itemKey}><td><Link className="item-link" to={`/items/${encodeURIComponent(flip.itemKey)}`}><ItemIcon itemId={flip.itemId} iconFileId={flip.iconFileId} name={flip.name}/><span><ItemName name={flip.name} quality={flip.quality}/><small>{displayClassName(flip.classId, flip.className)} · {displaySubclassName(flip.classId, flip.subclassId, flip.subclassName)}</small></span></Link></td><td className="numeric"><PurchasePrice current={flip.currentBuyoutPriceCopper} maximum={flip.maximumPurchasePriceCopper} minimumRoi={minimumRoi}/></td><td className="numeric"><PurchasePrice current={flip.currentBidPriceCopper} maximum={flip.maximumPurchasePriceCopper} minimumRoi={minimumRoi}/></td><td className="numeric"><Price copper={flip.referencePriceCopper}/></td><td className="numeric"><Price copper={flip.expectedProfitCopper} tone="positive"/></td><td className="numeric"><span className="roi-pill">{formatRoi(flip.roi)}</span></td><td className="numeric">{flip.availableQuantity.toLocaleString("en-US")}</td></tr>)}
+  </tbody></table></div>;
+}
+
+function CraftingPage() {
+  const { professions, flips } = useLoaderData() as { professions: CraftingProfession[]; flips: CraftingPageData };
+  const [, setSearchParams] = useSearchParams();
+  const selected = new Set(flips.selectedProfessions);
+  function updateSelection(next: number[]) {
+    localStorage.setItem("wowflipper.crafting.professions", JSON.stringify(next));
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      params.delete("profession");
+      params.set("configured", "true");
+      next.forEach((id) => params.append("profession", String(id)));
+      params.delete("page");
+      return params;
+    });
+  }
+  function toggleProfession(id: number) {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    updateSelection([...next]);
+  }
+  function updatePage(page: number) {
+    setSearchParams((current) => { const params = new URLSearchParams(current); params.set("page", String(page)); return params; });
+  }
+  const first = flips.total === 0 ? 0 : flips.page * flips.size + 1;
+  const last = Math.min((flips.page + 1) * flips.size, flips.total);
+
+  return <>
+    <section className="page-heading"><div><div className="eyebrow">PROFESSIONS · MATERIALS · RESELL</div><h1>Crafting flips</h1><p>Compare recipe material costs with the seven-day median resale value.</p></div><span className="result-count">{flips.total.toLocaleString("en-US")} opportunities</span></section>
+    <section className="content-card"><div className="section-heading"><div><h2>Show professions</h2><p>Select which professions to include in these opportunities.</p></div><div><button className="text-button" onClick={() => updateSelection(professions.map((profession) => profession.id))}>Select all</button> <button className="text-button" onClick={() => updateSelection([])}>Clear</button></div></div>
+      {professions.length ? <div className="profession-filter">{professions.map((profession) => <label key={profession.id}><input type="checkbox" checked={selected.has(profession.id)} onChange={() => toggleProfession(profession.id)}/>{profession.name}</label>)}</div> : <div className="empty-state">No recipe data yet. Open a profession window in WoW, reload to save it, then synchronize the snapshot.</div>}
+    </section>
+    <section className="content-card"><div className="section-heading"><div><h2>Crafting opportunities</h2><p>Only recipes with complete reagent prices and at least three history days are included.</p></div><label className="flip-page-size">Items per page<select value={flips.size} onChange={(event) => setSearchParams((current) => { const params = new URLSearchParams(current); params.set("size", event.target.value); params.delete("page"); return params; })}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div>
+      {flips.items.length ? <div className="table-scroll"><table className="market-table"><thead><tr><th>Crafted item</th><th>Profession / recipe</th><th>Materials</th><th className="numeric">Cost / craft</th><th className="numeric">Resell ref. / unit</th><th className="numeric">Profit / craft</th><th className="numeric">ROI</th></tr></thead><tbody>{flips.items.map((row) => <tr key={`${row.professionId}-${row.recipeId}-${row.outputItemKey}`}><td><Link className="item-link" to={`/items/${encodeURIComponent(row.outputItemKey)}`}><ItemIcon itemId={row.outputItemId} name={row.outputName}/><ItemName name={row.outputName} quality={null}/><small>makes {row.outputQuantity}</small></Link></td><td>{row.professionName}<small>{row.recipeName}</small></td><td><span className="crafting-materials">{row.materials.map((material) => `${material.quantity} × ${material.name}`).join(", ")}</span></td><td className="numeric"><Price copper={row.materialCostCopper}/></td><td className="numeric"><Price copper={row.referencePriceCopper}/></td><td className="numeric"><Price copper={row.expectedProfitCopper} tone="positive"/></td><td className="numeric"><span className="roi-pill">{formatRoi(row.roi)}</span></td></tr>)}</tbody></table></div> : <div className="empty-state">No crafting flips meet the current price and history criteria.</div>}
+      <div className="flip-pagination"><span>{first}–{last} of {flips.total.toLocaleString("en-US")}</span><div><button className="button button--quiet" disabled={flips.page === 0} onClick={() => updatePage(flips.page - 1)}>Previous</button><span>Page {flips.total ? flips.page + 1 : 0} of {Math.ceil(flips.total / flips.size)}</span><button className="button button--quiet" disabled={last >= flips.total} onClick={() => updatePage(flips.page + 1)}>Next</button></div></div>
+    </section>
+  </>;
+}
+
+function PurchasePrice({ current, maximum, minimumRoi }: { current: number | null; maximum: number; minimumRoi: number }) {
+  return <span className="purchase-price"><Price copper={current}/><small>Max at {formatRoi(minimumRoi)} ROI: <Price copper={maximum}/></small></span>;
+}
+
+function RouteErrorBoundary() {
+  const error = useRouteError();
+  const message = isRouteErrorResponse(error) ? error.statusText || `HTTP ${error.status}` : error instanceof Error ? error.message : "Unknown error";
+  return <ErrorState message={message} onRetry={() => window.location.reload()}/>;
+}
+
+function RouteLoading() { return <LoadingState/>; }
+
+export const router = createBrowserRouter([
+  {
+    path: "/",
+    Component: RootLayout,
+    loader: rootLoader,
+    ErrorBoundary: RootErrorBoundary,
+    children: [
+      { index: true, loader: dashboardLoader, Component: DashboardPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+      { path: "market", loader: marketLoader, Component: MarketPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+      { path: "items/:itemKey", loader: itemLoader, Component: ItemPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+      { path: "flips", loader: flipsLoader, Component: FlipsPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+      { path: "crafting", loader: craftingLoader, Component: CraftingPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+    ],
+  },
+]);

@@ -1,0 +1,58 @@
+# Backend Change Log
+
+## 1.0.12 — Preserve crafting recipes during price analysis (2026-12-09)
+
+- Keep exported professions and recipes when the anomaly detector creates the analyzed snapshot.
+
+## 1.0.11 — Store and calculate crafting flips (2026-12-09)
+
+- Persist exported profession recipes and calculate opportunities from material Buyouts and seven-day output medians.
+- Keep unsupported or incomplete recipes out of recommendations.
+
+## 1.0.10 — Unified Blizzard item metadata (2026-12-09)
+
+- Resolve item names and category labels from Blizzard's static Game Data API, with bounded caching and snapshot metadata fallback.
+- Configure the API locale with `WOWFLIPPER_BNET_LOCALE`; preserve full Auctionator variant keys.
+
+## 1.0.9 — Repair Flyway anomaly migrations (2026-12-09)
+
+- Restored the applied V5 migration checksum, made V6 tolerate databases without the optional earlier constraint, and moved missing anomaly detail columns and checks into V7.
+
+## 1.0.8 — Detect suspicious market prices (2026-12-09)
+
+- Flag buyouts below half or above three times the seven-day median, and flag bids above three times the median.
+- Exclude flagged purchase prices from flips and remove outlier daily lows from stored price history while retaining the raw snapshot.
+
+## 1.0.7 — Separate auction purchase prices (2026-12-09)
+
+- Persist Buyout and next Bid prices independently and expose the maximum purchase price for the configured ROI in flip results.
+
+## 1.0.6 — Database flip pagination (2026-12-09)
+
+- Calculate, filter, sort, and page flip candidates in PostgreSQL to avoid loading the full result set into the application.
+
+## 1.0.5 — Flip pagination and risk filter (2026-12-09)
+
+- Added server-backed flip pagination and a default filter for opportunities with fewer than 10 available items.
+
+## 1.0.4 — Item icon media (2026-12-09)
+
+- Persist icon file IDs from add-on exports and resolve Blizzard item media on demand with bounded caching.
+
+## 1.0.0 — Baseline (2026-12-08)
+
+- Established the layered Spring Boot API with PostgreSQL/JPA persistence, Flyway migrations, safe Auctionator SavedVariables import, market history, flip analysis, and sync monitoring.
+
+## 1.0.1 — Faster history imports (2026-12-08)
+
+- Replaced per-row history lookups with batched PostgreSQL upserts while preserving daily min, max, and quantity merging.
+
+## 1.0.2 — Faster snapshot item imports (2026-12-08)
+
+- Replaced JPA item saves with parameterized JDBC batches to avoid per-entity persistence overhead during snapshot imports.
+- Added item insert timing to sync logs for easier performance tracking.
+
+## 1.0.3 — Repository-managed batch persistence (2026-12-08)
+
+- Moved snapshot item batching and daily history upserts behind Spring Data repository operations.
+- Switched snapshot items to Hibernate JDBC batching while keeping PostgreSQL history upserts in a repository fragment.

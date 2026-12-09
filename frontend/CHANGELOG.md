@@ -1,0 +1,37 @@
+# Frontend Change Log
+
+## 1.0.8 — Select crafting professions (2026-12-09)
+
+- Add a crafting opportunities page with a persistent profession multi-select and recipe cost/profit details.
+
+## 1.0.7 — Price anomaly alerts (2026-12-09)
+
+- Alert during synchronization on suspicious buyouts, unusually high bids, and daily history outliers, including the observed and reference prices.
+
+## 1.0.6 — Buyout and bid flip prices (2026-12-09)
+
+- Show current Buyout and next Bid prices side by side, with the maximum purchase price for the configured ROI beside each.
+
+## 1.0.5 — Item rarity colors (2026-12-09)
+
+- Color item names by their WoW quality in the market, flips, and item details.
+
+## 1.0.4 — Interactive item price chart (2026-12-09)
+
+- Added date and gold-value axes with hover details for daily low, high, and available quantity.
+
+## 1.0.3 — Flip pagination and risk filter (2026-12-09)
+
+- Added selectable flip page sizes, page navigation, and a toggle to include low-quantity opportunities.
+
+## 1.0.2 — Item icons (2026-12-09)
+
+- Show item icons in market, item, and flip views when media is available, with a letter fallback otherwise.
+
+## 1.0.1 — Category labels (2026-12-09)
+
+- Replaced generic class and type placeholders with readable WoW item category names throughout market, item, and flip views.
+
+## 1.0.0 — Baseline (2026-12-08)
+
+- Established the React and TypeScript application with dashboard, market browsing, item history, flip analysis, and snapshot synchronization with visible progress.

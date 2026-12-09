@@ -1,0 +1,124 @@
+package com.example.wowflipper.snapshot;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class SnapshotImportIntegrationTests {
+  private static final Path EXPORT_FILE = Path.of(System.getProperty("java.io.tmpdir"),
+      "wowflipper-export-integration.lua");
+
+  @Container
+  @ServiceConnection
+  static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+
+  @LocalServerPort
+  int port;
+
+  private final HttpClient http = HttpClient.newHttpClient();
+
+  @DynamicPropertySource
+  static void properties(DynamicPropertyRegistry registry) {
+    registry.add("wowflipper.export.path", EXPORT_FILE::toString);
+    registry.add("wowflipper.market.stale-after", () -> "PT87600H");
+  }
+
+  @BeforeAll
+  static void createExport() throws IOException {
+    try (var stream = SnapshotImportIntegrationTests.class.getResourceAsStream("/fixtures/WoWFlipper.lua")) {
+      assertNotNull(stream, "fixture should be on the test classpath");
+      Files.write(EXPORT_FILE, stream.readAllBytes());
+    }
+  }
+
+  @AfterAll
+  static void removeExport() throws IOException {
+    Files.deleteIfExists(EXPORT_FILE);
+  }
+
+  @Test
+  void importsOnceAndKeepsLastGoodSnapshotOnInvalidFile() throws IOException {
+    HttpResponse<String> first = sync();
+    assertEquals(200, first.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(first.body().contains("\"status\":\"imported\""));
+
+    HttpResponse<String> duplicate = sync();
+    assertEquals(200, duplicate.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(duplicate.body().contains("\"status\":\"unchanged\""));
+
+    HttpResponse<String> latest = get("/api/snapshots/latest");
+    org.junit.jupiter.api.Assertions.assertTrue(latest.body().contains("\"status\":\"ready\""));
+    org.junit.jupiter.api.Assertions.assertTrue(latest.body().contains("FixtureRealm:16001:1796515200:1"));
+
+    HttpResponse<String> market = get("/api/items?size=20");
+    assertEquals(200, market.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(market.body().contains("\"total\":6"));
+    org.junit.jupiter.api.Assertions.assertTrue(market.body().contains("Copper Ore"));
+    org.junit.jupiter.api.Assertions.assertTrue(market.body().contains("Thunderfury"));
+
+    HttpResponse<String> history = get("/api/items/2770/history");
+    assertEquals(200, history.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(history.body().contains("2026-12-05"));
+
+    HttpResponse<String> flips = get("/api/flips?size=25");
+    assertEquals(200, flips.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(flips.body().contains("\"itemKey\":\"2770\""));
+    org.junit.jupiter.api.Assertions.assertTrue(flips.body().contains("\"total\":1"));
+    org.junit.jupiter.api.Assertions.assertTrue(flips.body().contains("\"totalExpectedProfitCopper\":1310"));
+
+    HttpResponse<String> professions = get("/api/crafting/professions");
+    assertEquals(200, professions.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(professions.body().contains("Blacksmithing"));
+    HttpResponse<String> crafting = get("/api/crafting/flips?professionIds=164&size=25");
+    assertEquals(200, crafting.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(crafting.body().contains("Sample Blade"));
+
+    Files.writeString(EXPORT_FILE, "WOWFLIPPER_EXPORT = os.execute('invalid')");
+    HttpResponse<String> invalid = sync();
+    assertEquals(422, invalid.statusCode());
+
+    HttpResponse<String> stillLatest = get("/api/snapshots/latest");
+    org.junit.jupiter.api.Assertions.assertTrue(stillLatest.body().contains("FixtureRealm:16001:1796515200:1"));
+  }
+
+  private HttpResponse<String> sync() throws IOException {
+    return send(HttpRequest.newBuilder(URI.create(url("/api/snapshots/sync")))
+        .POST(HttpRequest.BodyPublishers.noBody()).build());
+  }
+
+  private HttpResponse<String> get(String path) throws IOException {
+    return send(HttpRequest.newBuilder(URI.create(url(path))).GET().build());
+  }
+
+  private HttpResponse<String> send(HttpRequest request) throws IOException {
+    try {
+      return http.send(request, HttpResponse.BodyHandlers.ofString());
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      throw new IOException("HTTP test request interrupted", exception);
+    }
+  }
+
+  private String url(String path) {
+    return "http://127.0.0.1:" + port + path;
+  }
+}

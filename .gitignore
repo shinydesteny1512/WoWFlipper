@@ -1,0 +1,8 @@
+.env
+**/node_modules/
+**/dist/
+**/target/
+**/.vite/
+*.log
+wow-addon/**/*.lua.bak
+**/pnpm-lock.yaml
