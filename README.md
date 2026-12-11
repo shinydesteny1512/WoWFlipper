@@ -113,6 +113,10 @@ pnpm.cmd build
 
 GitHub Actions runs backend verification, frontend tests/build, and Lua 5.1 syntax/Luacheck checks on pull requests and pushes to `master`. Failed runs keep test reports as artifacts for seven days. PostgreSQL integration tests use Testcontainers and need Docker Desktop locally.
 
+Qodana runs separately and uploads its SARIF findings to GitHub Code Scanning. See [Qodana and GitHub Code Scanning](docs/QODANA.md) for what the report upload does and how it differs from a merge-blocking quality gate.
+
+To run the same Qodana Community JVM scan locally with Docker, use `./qodana-local.ps1` from PowerShell at the repository root. Add `-ShowReport` to view the report at `http://localhost:4040`. Generated reports are stored under the ignored `.qodana/` directory.
+
 To block merges on failed checks, configure a GitHub ruleset for `master` requiring pull requests and the `Required CI checks` status. This repository setting is managed in GitHub, not in the workflow files.
 
 API docs are available at `http://127.0.0.1:8080/docs` while the backend is running. Stop the local database with `docker compose down`; this keeps its data volume. Avoid `docker compose down -v` unless you intend to delete that data.

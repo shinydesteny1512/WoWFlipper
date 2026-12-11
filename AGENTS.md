@@ -19,6 +19,8 @@ The backend targets Java 21 and uses layered feature packages (`api`, `applicati
 
 Do not use deprecated classes, methods, or APIs when the vendor provides a supported alternative. If no alternative exists, the deprecated API may be used with a nearby `TODO` comment to periodically re-check for a replacement. Resolve IntelliJ inspections and code smells as part of the change when safe; suppress an inspection only when it is a justified false positive or intentional exception, with a brief explanation.
 
+As the final quality check for each feature or bug-fix implementation, run local Qodana with `.\qodana-local.ps1`; add `-ShowReport` to open its local report server. Review all findings, fix meaningful and relevant ones, and mention unresolved relevant findings with their file/location and why they remain. Do not ignore findings solely to make the scan clean.
+
 ## Backend Unit Tests
 
 Every code change must be confirmed by successfully executed, relevant unit tests before it is considered complete. Compilation, test compilation, or a frontend build alone does not count as passing unit tests. If the relevant tests cannot be run or do not pass, clearly report the change as unverified. Structure backend unit tests with `// given`, `// when`, and `// then` comment blocks so setup, execution, and assertions are easy to distinguish. Test business behavior directly; avoid adding logic to tests. If test logic is unavoidable, keep it minimal and explain the exception. Do not change business code just to make a test pass; change it only to fix a defect revealed by a failing test or to make a justified business improvement. Maintain at least 80% line coverage with meaningful tests that verify behavior, not tests written solely to raise coverage.

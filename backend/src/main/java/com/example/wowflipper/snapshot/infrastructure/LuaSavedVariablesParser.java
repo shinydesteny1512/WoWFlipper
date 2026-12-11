@@ -108,12 +108,11 @@ public final class LuaSavedVariablesParser {
                     if (!atEnd() && peek() == '=') {
                         advance();
                         key = name;
-                        fieldValue = value(depth);
                     } else {
                         index = savedIndex;
                         key = nextArrayKey++;
-                        fieldValue = value(depth);
                     }
+                    fieldValue = value(depth);
                 } else {
                     key = nextArrayKey++;
                     fieldValue = value(depth);

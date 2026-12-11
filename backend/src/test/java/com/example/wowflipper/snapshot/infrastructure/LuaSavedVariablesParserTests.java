@@ -89,10 +89,22 @@ class LuaSavedVariablesParserTests {
     }
 
     @Test
+    void parsesLuaNumberWithEmptyFractionalPart() {
+        // given
+        String source = "WOWFLIPPER_EXPORT = { value = 3. }";
+
+        // when
+        Map<Object, Object> export = parser.parseExport(source);
+
+        // then
+        assertEquals(3L, export.get("value"));
+    }
+
+    @Test
     void decodesSupportedLuaStringEscapes() {
         // given
         String source = """
-                WOWFLIPPER_EXPORT = { value = "line\\nquote\\\" hex\\x41 decimal\\065" }
+                WOWFLIPPER_EXPORT = { value = "line\\nquote\\" hex\\x41 decimal\\065" }
                 """;
 
         // when

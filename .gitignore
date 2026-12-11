@@ -8,3 +8,4 @@ wow-addon/**/*.lua.bak
 .idea
 .vscode
 frontend/test-results/
+.qodana/
