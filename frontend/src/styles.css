@@ -262,4 +262,21 @@ h2 { margin: 5px 0 0; color: #e9ebf1; font-size: 17px; }
 .catalog-sync-control > small { color: var(--muted); font-size: 11px; }
 .catalog-sync-control .sync-monitor { width: min(460px, 100%); }
 .text-button { border: 0; background: transparent; color: var(--gold); font: inherit; cursor: pointer; padding: 5px 8px; }
-.crafting-materials { display: block; max-width: 280px; color: var(--muted); line-height: 1.5; }
+.crafting-assumptions { display: grid; gap: 5px; margin: 0 0 12px; padding: 11px 13px; border: 1px solid #343a45; border-radius: 7px; color: #aab3c0; background: #191d25; font-size: 10px; line-height: 1.5; }
+.crafting-assumptions strong { color: #d7dce5; }
+.crafting-assumptions--stale { border-color: #79613a; background: #282319; }
+.crafting-assumptions--stale strong { color: #f0c77e; }
+.crafting-table { min-width: 1280px; }
+.crafting-table td { vertical-align: middle; }
+.crafting-materials { display: grid; gap: 5px; min-width: 220px; max-width: 300px; margin: 0; padding: 0; list-style: none; color: var(--muted); line-height: 1.4; }
+.crafting-materials li { display: grid; gap: 2px; }
+.crafting-materials li > span { color: #c1c7d1; }
+.crafting-materials li small { color: #838d9b; }
+.crafting-liquidity { display: block; margin-top: 6px; color: #8dbfa9 !important; }
+.crafting-output-market, .crafting-fee { display: grid; gap: 3px; }
+.crafting-output-market small, .crafting-fee small { color: #8992a0; }
+.crafting-fee strong { color: #b7c0cc; font-weight: 500; }
+.history-coverage { display: inline-flex; margin-bottom: 3px; padding: 3px 6px; border-radius: 10px; font-size: 9px; font-weight: 700; }
+.history-coverage--limited { color: #f0c77e; background: #3a3020; }
+.history-coverage--partial { color: #b7c9e8; background: #252f40; }
+.history-coverage--full { color: #8dd1aa; background: #1d382b; }

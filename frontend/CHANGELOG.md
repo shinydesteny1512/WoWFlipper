@@ -1,5 +1,10 @@
 # Frontend Change Log
 
+## 1.2.0 — Show crafting market confidence and liquidity (2026-12-12)
+
+- Show reagent and output supply, age of snapshot prices, and seven-day history coverage beside crafting estimates.
+- Explain auction-house fees, copper rounding, and estimate limits so potential profit is not presented as a guaranteed sale.
+
 ## 1.1.0 — Synchronize Blizzard profession recipes (2026-12-11)
 
 - Show professions from Blizzard and add-on catalogs, and sync API recipes for selected professions with progress and fallback messaging.

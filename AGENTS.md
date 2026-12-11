@@ -41,4 +41,6 @@ Use a branch-specific PostgreSQL Compose project and volume when testing Flyway 
 
 Never push to an online repository. Local commits are also prohibited for now; leave changes uncommitted in the workspace.
 
+Before implementing an idea listed in `IDEAS.md`, create and switch to a local branch named `feature/IDEA-<number>` (for example, `feature/IDEA-006`). If that branch already exists, resume it. Do not start the idea implementation on `master`.
+
 Keep separate changelogs for the backend, frontend, and add-on. When a change represents a new release for a component, record the version bump and a concise summary in that component's changelog, and update its version metadata. Component versions may advance independently.

@@ -91,10 +91,10 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-010 — Show confidence and liquidity for crafting flips
 
-- **Status:** Collected; not implemented
+- **Status:** Implemented
 - **Goal:** Make crafting profit estimates more useful for deciding whether a recipe can realistically be executed.
-- **Scope:** Show reagent and output price age, available quantities, and history depth alongside profit. Apply a consistent integer-copper rounding policy and identify estimates that rely on thin market data.
-- **Feasibility checks:** Keep assumptions visible, account for output quantity and auction-house fees, and avoid implying that a historical median guarantees a sale.
+- **Implemented:** Crafting rows show current reagent and output Buyouts, available quantities, the number of crafts supported by the selected reagent listings, snapshot age, and whether the seven-day history is limited, partial, or full. Each estimate exposes the AH fee and net revenue per craft. Historical prices and derived AH revenue are rounded down to whole copper; page guidance explains the assumptions and warns that historical medians do not guarantee sales. Backend and frontend versions are 1.2.0.
+- **Known limitation:** Craft capacity is based on the quantities behind the cheapest eligible listing selected for each reagent; additional market supply may be available at a higher price.
 
 ---
 

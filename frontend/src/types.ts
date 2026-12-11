@@ -126,11 +126,19 @@ export interface CraftingCatalogSyncStatus {
   recipesStored: number;
   updatedAt: string;
 }
-export interface CraftingMaterial { itemId: number; name: string; quantity: number; unitBuyoutCopper: number; totalCostCopper: number }
+export interface CraftingMaterial {
+  itemId: number; name: string; quantity: number; unitBuyoutCopper: number; totalCostCopper: number;
+  availableQuantity: number;
+}
 export interface CraftingOpportunity {
   professionId: number; professionName: string; recipeId: string; recipeName: string;
   outputItemKey: string; outputItemId: number; outputName: string; outputQuantity: number;
   materialCostCopper: number; referencePriceCopper: number; netRevenueCopper: number;
-  expectedProfitCopper: number; roi: number; historyDays: number; materials: CraftingMaterial[];
+  auctionHouseFeeCopper: number; expectedProfitCopper: number; roi: number; historyDays: number;
+  outputBuyoutPriceCopper: number | null; outputAvailableQuantity: number; maximumCraftableQuantity: number;
+  materials: CraftingMaterial[];
 }
-export interface CraftingPageData { items: CraftingOpportunity[]; page: number; size: number; total: number; selectedProfessions: number[] }
+export interface CraftingPageData {
+  items: CraftingOpportunity[]; page: number; size: number; total: number; selectedProfessions: number[];
+  auctionHouseCut: number; marketDataAt: string | null; staleAfterSeconds: number;
+}
