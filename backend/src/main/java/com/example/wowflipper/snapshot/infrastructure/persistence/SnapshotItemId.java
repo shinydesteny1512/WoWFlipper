@@ -1,21 +1,16 @@
 package com.example.wowflipper.snapshot.infrastructure.persistence;
 
+import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
-import lombok.RequiredArgsConstructor;
 
 import java.io.Serializable;
 import java.util.Objects;
 
 @NoArgsConstructor
-@RequiredArgsConstructor
+@AllArgsConstructor
 public class SnapshotItemId implements Serializable {
     private String snapshot;
     private String itemKey;
-
-    public SnapshotItemId(String snapshot, String itemKey) {
-        this.snapshot = snapshot;
-        this.itemKey = itemKey;
-    }
 
     @Override
     public boolean equals(Object other) {

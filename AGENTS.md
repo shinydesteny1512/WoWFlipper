@@ -31,6 +31,10 @@ Keep explicitly declared dependency and plugin versions in the `backend/pom.xml`
 
 Snapshot imports must accept only schema version 1 and completed full scans. The SavedVariables reader parses literal tables and must never execute Lua. Keep the importer bound to localhost, preserve variant item keys, and make repeated imports idempotent. Do not commit `.env`, game SavedVariables, credentials, or generated `target/`, `node_modules/`, or `dist/` output.
 
+When adding or changing automation (including scripts, CI workflows, scheduled jobs, or logging around them), inspect its output and logs for accidental disclosure of passwords, tokens, API keys, or other secrets. Mask sensitive values and avoid logging them; include a focused check or test when practical.
+
+Use a branch-specific PostgreSQL Compose project and volume when testing Flyway migrations on a feature branch. Do not run experimental branch migrations against a shared database containing data that must be preserved. Never edit an already-applied migration; add a new uniquely versioned migration for corrections. The helper is `db-branch.ps1`; its `down` action preserves the volume. See `docs/FLYWAY_BRANCH_DATABASES.md`.
+
 ## Version Control
 
 Never push to an online repository. Local commits are also prohibited for now; leave changes uncommitted in the workspace.

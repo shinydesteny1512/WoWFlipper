@@ -23,7 +23,9 @@ end
 
 local function NextSnapshotId(realm, build)
   WOWFLIPPER_STATE.sequence = (tonumber(WOWFLIPPER_STATE.sequence) or 0) + 1
-  return table.concat({ realm, tostring(build or "unknown"), tostring(time()), tostring(WOWFLIPPER_STATE.sequence) }, ":")
+  return table.concat({
+    realm, tostring(build or "unknown"), tostring(time()), tostring(WOWFLIPPER_STATE.sequence),
+  }, ":")
 end
 
 local function RefreshExportProfessionData(professionName, recipeCount)
@@ -392,7 +394,8 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
     if exportButton then exportButton:SetEnabled(true) end
     SetStatus("Export complete", tostring(#outputItems) .. " items saved. Type /reload to save the export.", 100)
     if Auctionator.Utilities and type(Auctionator.Utilities.Message) == "function" then
-      Auctionator.Utilities.Message("WoWFlipper: saved " .. tostring(#outputItems) .. " items. Reload or exit WoW to sync.")
+      Auctionator.Utilities.Message(
+        "WoWFlipper: saved " .. tostring(#outputItems) .. " items. Reload or exit WoW to sync.")
     end
   end
 
@@ -434,7 +437,8 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
         index = last + 1
         local processed = math.min(index - 1, #entries)
         local progress = #entries > 0 and (80 + (processed / #entries) * 19) or 99
-        SetStatus("Loading item data", "Items with names: " .. tostring(processed) .. " / " .. tostring(#entries), progress)
+        SetStatus("Loading item data",
+          "Items with names: " .. tostring(processed) .. " / " .. tostring(#entries), progress)
 
         if index > #entries then
           CompleteExport()
@@ -485,7 +489,8 @@ local function AddPrice(items, itemKey, item)
   else
     local previousUnitPrice = existing.unitPriceCopper
     existing.availableQuantity = existing.availableQuantity + item.availableQuantity
-    if item.buyoutPriceCopper and (not existing.buyoutPriceCopper or item.buyoutPriceCopper < existing.buyoutPriceCopper) then
+    if item.buyoutPriceCopper and (not existing.buyoutPriceCopper
+        or item.buyoutPriceCopper < existing.buyoutPriceCopper) then
       existing.buyoutPriceCopper = item.buyoutPriceCopper
     end
     if item.bidPriceCopper and (not existing.bidPriceCopper or item.bidPriceCopper < existing.bidPriceCopper) then
@@ -519,7 +524,8 @@ local function CaptureEntries(entries, scanType, addKeys)
     processedEntries = processedEntries + 1
     if processedEntries == totalEntries or processedEntries % updateInterval == 0 then
       local progress = totalEntries > 0 and (processedEntries / totalEntries) * 80 or 80
-      SetStatus("Export in progress", "Reading Auctionator item keys: " .. tostring(processedEntries) .. " / " .. tostring(totalEntries), progress)
+      SetStatus("Export in progress",
+        "Reading Auctionator item keys: " .. tostring(processedEntries) .. " / " .. tostring(totalEntries), progress)
     end
   end
 
@@ -703,7 +709,8 @@ ExportExistingScan = function()
       local processed = math.min(index - 1, #databaseItems)
       local progress = (processed / #databaseItems) * 30
       SetStatus("Analyzing saved scan",
-          "Auctionator price history: " .. tostring(processed) .. " / " .. tostring(#databaseItems) .. " items", progress)
+          "Auctionator price history: " .. tostring(processed) .. " / " .. tostring(#databaseItems) .. " items",
+          progress)
 
       if index > #databaseItems then
         ticker:Cancel()
@@ -717,7 +724,7 @@ ExportExistingScan = function()
 end
 
 local listener = {}
-function listener:ReceiveEvent(eventName, scanData)
+function listener.ReceiveEvent(_, eventName, scanData)
   local fullEvents = Auctionator.FullScan and Auctionator.FullScan.Events or {}
 
   if eventName == fullEvents.ScanStart then
@@ -733,7 +740,7 @@ function listener:ReceiveEvent(eventName, scanData)
       return
     end
     SetStatus("Scan complete", "Preparing export …", 100)
-    CaptureEntries(scanData, "replicate", function(entry, item, callback)
+    CaptureEntries(scanData, "replicate", function(entry, _item, callback)
       Auctionator.Utilities.DBKeyFromLink(entry.itemLink, callback)
     end)
   end

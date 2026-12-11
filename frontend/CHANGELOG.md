@@ -1,5 +1,9 @@
 # Frontend Change Log
 
+## 1.1.0 — Synchronize Blizzard profession recipes (2026-12-11)
+
+- Show professions from Blizzard and add-on catalogs, and sync API recipes for selected professions with progress and fallback messaging.
+
 ## 1.0.8 — Select crafting professions (2026-12-09)
 
 - Add a crafting opportunities page with a persistent profession multi-select and recipe cost/profit details.

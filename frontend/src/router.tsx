@@ -1,7 +1,7 @@
 import { createBrowserRouter, isRouteErrorResponse, Link, Outlet, useLoaderData, useLocation, useRevalidator, useRouteError, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import { api } from "./api/client";
-import type { CraftingPageData, CraftingProfession, FlipCandidate, FlipCriteria, FlipPage, ItemPage as ItemPageData, MarketCategory, MarketItem, PriceHistoryPoint, SnapshotStatus, SnapshotSyncProgress } from "./types";
+import type { CraftingCatalogSyncStatus, CraftingPageData, CraftingProfession, FlipCandidate, FlipCriteria, FlipPage, ItemPage as ItemPageData, MarketCategory, MarketItem, PriceHistoryPoint, SnapshotStatus, SnapshotSyncProgress } from "./types";
 import { ErrorState } from "./shared/ui/ErrorState";
 import { LoadingState } from "./shared/ui/LoadingState";
 import { MarketTable } from "./shared/ui/MarketTable";
@@ -292,7 +292,49 @@ function FlipTable({ flips, minimumRoi }: { flips: FlipCandidate[]; minimumRoi: 
 function CraftingPage() {
   const { professions, flips } = useLoaderData() as { professions: CraftingProfession[]; flips: CraftingPageData };
   const [, setSearchParams] = useSearchParams();
+  const revalidator = useRevalidator();
+  const [catalogSyncing, setCatalogSyncing] = useState(false);
+  const [catalogSync, setCatalogSync] = useState<CraftingCatalogSyncStatus | null>(null);
+  const [catalogSyncError, setCatalogSyncError] = useState("");
   const selected = new Set(flips.selectedProfessions);
+  useEffect(() => {
+    if (!catalogSyncing) return;
+    let active = true;
+    async function pollCatalogSync() {
+      try {
+        const status = await api.craftingCatalogSyncStatus();
+        if (!active) return;
+        setCatalogSync(status);
+        if (status.state === "completed") {
+          setCatalogSyncing(false);
+          revalidator.revalidate();
+        } else if (status.state === "failed") {
+          setCatalogSyncing(false);
+          setCatalogSyncError(status.message);
+        }
+      } catch (reason) {
+        if (active) {
+          setCatalogSyncing(false);
+          setCatalogSyncError(reason instanceof Error ? reason.message : "Recipe synchronization failed");
+        }
+      }
+    }
+    const timer = window.setInterval(() => { void pollCatalogSync(); }, 750);
+    void pollCatalogSync();
+    return () => { active = false; window.clearInterval(timer); };
+  }, [catalogSyncing, revalidator]);
+
+  async function syncSelectedRecipes() {
+    setCatalogSyncError("");
+    try {
+      const status = await api.syncCraftingCatalog([...selected]);
+      setCatalogSync(status);
+      setCatalogSyncing(status.state === "running");
+    } catch (reason) {
+      setCatalogSyncError(reason instanceof Error ? reason.message : "Could not start recipe synchronization");
+    }
+  }
+
   function updateSelection(next: number[]) {
     localStorage.setItem("wowflipper.crafting.professions", JSON.stringify(next));
     setSearchParams((current) => {
@@ -318,7 +360,20 @@ function CraftingPage() {
   return <>
     <section className="page-heading"><div><div className="eyebrow">PROFESSIONS · MATERIALS · RESELL</div><h1>Crafting flips</h1><p>Compare recipe material costs with the seven-day median resale value.</p></div><span className="result-count">{flips.total.toLocaleString("en-US")} opportunities</span></section>
     <section className="content-card"><div className="section-heading"><div><h2>Show professions</h2><p>Select which professions to include in these opportunities.</p></div><div><button className="text-button" onClick={() => updateSelection(professions.map((profession) => profession.id))}>Select all</button> <button className="text-button" onClick={() => updateSelection([])}>Clear</button></div></div>
-      {professions.length ? <div className="profession-filter">{professions.map((profession) => <label key={profession.id}><input type="checkbox" checked={selected.has(profession.id)} onChange={() => toggleProfession(profession.id)}/>{profession.name}</label>)}</div> : <div className="empty-state">No recipe data yet. Open a profession window in WoW, reload to save it, then synchronize the snapshot.</div>}
+      {professions.length ? <div className="profession-filter">{professions.map((profession) => <label key={profession.id}><input type="checkbox" checked={selected.has(profession.id)} onChange={() => toggleProfession(profession.id)}/>{profession.name}</label>)}</div> : <div className="empty-state">No profession catalog is available. Configure Blizzard API credentials or open a profession in WoW and sync the snapshot.</div>}
+      <div className="catalog-sync-control">
+        <button className="button button--quiet" type="button" disabled={catalogSyncing || selected.size === 0} onClick={() => void syncSelectedRecipes()}>
+          {catalogSyncing ? "Loading Blizzard recipes …" : "Sync Blizzard recipes for selected professions"}
+        </button>
+        <small>Blizzard recipes are preferred when complete; captured add-on recipes remain the fallback.</small>
+        {catalogSyncing && catalogSync && <div className="sync-monitor" role="status" aria-live="polite">
+          <span>{catalogSync.message}</span>
+          <progress max={Math.max(catalogSync.total, 1)} value={catalogSync.processed} aria-label="Blizzard recipe synchronization progress"/>
+          {catalogSync.total > 0 && <small>{catalogSync.processed.toLocaleString("en-US")} / {catalogSync.total.toLocaleString("en-US")}</small>}
+        </div>}
+        {catalogSync && !catalogSyncing && catalogSync.state === "completed" && <small role="status">{catalogSync.message}</small>}
+        {catalogSyncError && <small className="sync-message--error" role="alert">{catalogSyncError}</small>}
+      </div>
     </section>
     <section className="content-card"><div className="section-heading"><div><h2>Crafting opportunities</h2><p>Only recipes with complete reagent prices and at least three history days are included.</p></div><label className="flip-page-size">Items per page<select value={flips.size} onChange={(event) => setSearchParams((current) => { const params = new URLSearchParams(current); params.set("size", event.target.value); params.delete("page"); return params; })}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label></div>
       {flips.items.length ? <div className="table-scroll"><table className="market-table"><thead><tr><th>Crafted item</th><th>Profession / recipe</th><th>Materials</th><th className="numeric">Cost / craft</th><th className="numeric">Resell ref. / unit</th><th className="numeric">Profit / craft</th><th className="numeric">ROI</th></tr></thead><tbody>{flips.items.map((row) => <tr key={`${row.professionId}-${row.recipeId}-${row.outputItemKey}`}><td><Link className="item-link" to={`/items/${encodeURIComponent(row.outputItemKey)}`}><ItemIcon itemId={row.outputItemId} name={row.outputName}/><ItemName name={row.outputName} quality={null}/><small>makes {row.outputQuantity}</small></Link></td><td>{row.professionName}<small>{row.recipeName}</small></td><td><span className="crafting-materials">{row.materials.map((material) => `${material.quantity} × ${material.name}`).join(", ")}</span></td><td className="numeric"><Price copper={row.materialCostCopper}/></td><td className="numeric"><Price copper={row.referencePriceCopper}/></td><td className="numeric"><Price copper={row.expectedProfitCopper} tone="positive"/></td><td className="numeric"><span className="roi-pill">{formatRoi(row.roi)}</span></td></tr>)}</tbody></table></div> : <div className="empty-state">No crafting flips meet the current price and history criteria.</div>}

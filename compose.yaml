@@ -1,21 +1,21 @@
 services:
   postgres:
     image: postgres:18-alpine
-    container_name: wowflipper-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: wowflipper
+      POSTGRES_DB: ${WOWFLIPPER_DB_NAME:-wowflipper}
       POSTGRES_USER: wowflipper
       POSTGRES_PASSWORD: ${WOWFLIPPER_DB_PASSWORD:?Set WOWFLIPPER_DB_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${WOWFLIPPER_DB_PORT:-5432}:5432"
     volumes:
-      - wowflipper-postgres:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wowflipper -d wowflipper"]
+      test: ["CMD-SHELL", "pg_isready -U wowflipper -d ${WOWFLIPPER_DB_NAME:-wowflipper}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
-  wowflipper-postgres:
+  postgres-data:
+    name: ${WOWFLIPPER_DB_VOLUME:-newtestcodeproject_wowflipper-postgres}

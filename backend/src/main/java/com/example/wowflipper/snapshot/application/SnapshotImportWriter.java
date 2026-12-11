@@ -83,7 +83,7 @@ public class SnapshotImportWriter {
 
     private void persistCraftingRecipes(SnapshotExport export) {
         if (export.professions().isEmpty()) return;
-        craftingRecipes.deleteByRealmAndBuild(export.realm(), export.gameBuild());
+        craftingRecipes.deleteByRealmAndBuildAndSource(export.realm(), export.gameBuild(), "ADDON");
         List<CraftingRecipeEntity> recipes = export.professions().stream()
                 .flatMap(profession -> profession.recipes().stream().map(recipe -> new CraftingRecipeEntity(
                         export.realm(), export.gameBuild(), profession.professionId(), profession.name(),

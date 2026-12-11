@@ -26,7 +26,7 @@ In IntelliJ, select the installed Node runtime and `pnpm` under **Settings → L
 
 ## Start locally
 
-1. Copy `.env.example` to `.env` the first time only (PowerShell: `Copy-Item .env.example .env`). Set `WOWFLIPPER_DB_PASSWORD`, `WOW_INSTALL_PATH` to the WoW install root, and `WOWFLIPPER_EXPORT_PATH` to `WTF/Account/<account>/SavedVariables/WoWFlipper.lua` inside that install. Keep `.env` private. To use Blizzard's official item names, categories, and icons, add a Battle.net API client ID and secret to `WOWFLIPPER_BNET_CLIENT_ID` and `WOWFLIPPER_BNET_CLIENT_SECRET`; set `WOWFLIPPER_BNET_REGION` to `eu`, `us`, `kr`, or `tw`, and `WOWFLIPPER_BNET_LOCALE` to the desired supported locale (default `en_US`). Snapshot metadata remains the fallback when Blizzard data is unavailable.
+1. Copy `.env.example` to `.env` the first time only (PowerShell: `Copy-Item .env.example .env`). Set `WOWFLIPPER_DB_PASSWORD`, `WOW_INSTALL_PATH` to the WoW install root, and `WOWFLIPPER_EXPORT_PATH` to `WTF/Account/<account>/SavedVariables/WoWFlipper.lua` inside that install. Keep `.env` private. For Blizzard Game Data, set `WOWFLIPPER_BNET_CLIENT_ID` and `WOWFLIPPER_BNET_CLIENT_SECRET`; configure `WOWFLIPPER_BNET_REGION` as `eu`, `us`, `kr`, or `tw`, `WOWFLIPPER_BNET_PRODUCT` as `forever` (default) or `retail`, and `WOWFLIPPER_BNET_LOCALE` as a supported locale (default `en_US`). API item names and categories fall back to snapshot metadata when unavailable.
 2. Start Docker Desktop, then start PostgreSQL from the repository root:
 
    ```powershell
@@ -34,13 +34,15 @@ In IntelliJ, select the installed Node runtime and `pnpm` under **Settings → L
    docker compose ps
    ```
 
+   For feature-branch schema work, use an isolated database and volume instead of the shared database. From a named feature branch, run `.\db-branch.ps1 -Action up -Port 5433`, then set the printed JDBC URL as `WOWFLIPPER_DB_URL` in the backend IntelliJ run configuration. Stop it with `.\db-branch.ps1 -Action down -Port 5433`; this preserves the branch database. See [Flyway and Feature-Branch Databases](docs/FLYWAY_BRANCH_DATABASES.md) for details.
+
 3. Start the API. `run-local.ps1` loads `.env` before running Flyway and Spring Boot:
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\run-local.ps1"
    ```
 
-   For IntelliJ, add the same `WOWFLIPPER_DB_URL`, `WOWFLIPPER_DB_USER`, `WOWFLIPPER_DB_PASSWORD`, and `WOWFLIPPER_EXPORT_PATH` values to **Run → Edit Configurations → Environment variables**. Add the Battle.net credentials there too when using icon lookup. The API binds to `127.0.0.1:8080`.
+   For IntelliJ, add the same `WOWFLIPPER_DB_URL`, `WOWFLIPPER_DB_USER`, `WOWFLIPPER_DB_PASSWORD`, and `WOWFLIPPER_EXPORT_PATH` values to **Run → Edit Configurations → Environment variables**. Add the Battle.net credentials and `WOWFLIPPER_BNET_PRODUCT` there to use Blizzard data. The API binds to `127.0.0.1:8080`.
 
 ### Use the bundled snapshot without WoW
 
@@ -77,7 +79,7 @@ The manual export preserves Auctionator database keys, including item variants, 
 
 Flip estimates use the median of daily lows from the seven complete days before a snapshot, require at least three history days, subtract a 5% auction-house cut, and require at least 10% ROI. Buyouts below half or above three times that median are flagged and excluded as Buyout options; a separately valid Bid may still qualify. Bids above three times the median are flagged, while low bids are treated as normal. Outlier daily lows are removed from derived price history, but the original snapshot is retained. The latest scan shows anomaly alerts in the frontend.
 
-Crafting flips are available on the **Crafting flips** page. Choose the professions to include; the selection is stored in this browser. Costs use current reagent Buyouts, and resale uses the output item's seven-day median history. Recipes with optional/multiple reagents or missing market prices are omitted to avoid presenting incomplete costs as reliable opportunities. The in-game exporter captures recipes for the currently opened profession and adds them to the current export; open each relevant profession, reload WoW, then synchronize. If no Auctionator export exists yet, export a scan from the add-on first.
+Crafting flips are available on the **Crafting flips** page. Choose the professions to include; the selection is stored in this browser. Use **Sync Blizzard recipes for selected professions** to load the selected catalog from Blizzard's static Game Data API. Costs use current reagent Buyouts, and resale uses the output item's seven-day median history. Complete Blizzard recipes are preferred; add-on recipes remain available as fallback when API data is missing or incomplete. Optional/multiple reagents and missing market prices are not recommended as opportunities. The in-game exporter also captures recipes for the currently opened profession and adds them to the current export; open relevant professions, reload WoW, then synchronize. If no Auctionator export exists yet, export a scan from the add-on first.
 
 ## Architecture
 
@@ -94,6 +96,7 @@ The frontend is a separate React/TypeScript SPA: route setup and route loaders a
 - **`Set WOWFLIPPER_EXPORT_PATH...` (503):** Add the path to the WoWFlipper SavedVariables file to the IntelliJ run configuration, then restart the backend.
 - **`WOWFLIPPER_EXPORT must be a Lua table` (422):** No export has been saved yet. Export a scan in WoW and `/reload` before syncing.
 - **Database password authentication failed:** IntelliJ must use the same password as the database role. Changing `.env` does not change a PostgreSQL role in an existing volume. To update the existing role without deleting data, run `docker compose exec postgres psql -U wowflipper -d wowflipper`, then use `\password wowflipper` inside `psql` and enter the `.env` password.
+- **Flyway migration differs between branches:** Connect the backend to that feature branch's isolated database using `db-branch.ps1`; do not switch branch code against a shared database with branch-only migrations applied. The branch helper's `down` action preserves its data volume.
 - **Docker API pipe missing:** Start Docker Desktop and wait for the engine before running `docker compose`.
 - **CORS error:** Use the Vite URL `http://127.0.0.1:5173` or `http://localhost:5173`; both local origins are allowed.
 - **Item icon missing:** Blizzard API credentials are optional and required for official item media lookup. WoW Forever custom items may not exist in Blizzard's catalog; those keep the letter fallback.
@@ -103,8 +106,13 @@ Run checks from the repository root (backend) or `frontend/` (frontend):
 ```powershell
 .\backend\mvnw.cmd -f .\backend\pom.xml clean verify
 cd frontend
+pnpm.cmd install --frozen-lockfile
 pnpm.cmd test
 pnpm.cmd build
 ```
 
-PostgreSQL integration tests use Testcontainers and need Docker Desktop running. API docs are available at `http://127.0.0.1:8080/docs` while the backend is running. Stop the local database with `docker compose down`; this keeps its data volume. Avoid `docker compose down -v` unless you intend to delete that data.
+GitHub Actions runs backend verification, frontend tests/build, and Lua 5.1 syntax/Luacheck checks on pull requests and pushes to `master`. Failed runs keep test reports as artifacts for seven days. PostgreSQL integration tests use Testcontainers and need Docker Desktop locally.
+
+To block merges on failed checks, configure a GitHub ruleset for `master` requiring pull requests and the `Required CI checks` status. This repository setting is managed in GitHub, not in the workflow files.
+
+API docs are available at `http://127.0.0.1:8080/docs` while the backend is running. Stop the local database with `docker compose down`; this keeps its data volume. Avoid `docker compose down -v` unless you intend to delete that data.

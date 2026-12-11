@@ -2,6 +2,7 @@ package com.example.wowflipper.crafting.application;
 
 import com.example.wowflipper.crafting.infrastructure.CraftingMarketRepository;
 import com.example.wowflipper.crafting.infrastructure.CraftingMarketRow;
+import com.example.wowflipper.crafting.infrastructure.BlizzardProfessionCatalogClient;
 import com.example.wowflipper.shared.CraftingReagent;
 import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingContext;
 import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipeEntity;
@@ -9,40 +10,60 @@ import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipe
 import com.example.wowflipper.snapshot.infrastructure.persistence.DailyPriceHistoryJpaRepository;
 import com.example.wowflipper.snapshot.infrastructure.persistence.PriceBaselineProjection;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class CraftingFlipService {
     private final CraftingRecipeJpaRepository recipes;
     private final CraftingMarketRepository market;
     private final DailyPriceHistoryJpaRepository history;
+    private final BlizzardProfessionCatalogClient blizzardCatalog;
     private final double auctionHouseCut;
     private final double minimumRoi;
 
+    @Autowired
     public CraftingFlipService(CraftingRecipeJpaRepository recipes, CraftingMarketRepository market,
                                DailyPriceHistoryJpaRepository history,
                                @Value("${wowflipper.market.auction-house-cut:0.05}") double auctionHouseCut,
-                               @Value("${wowflipper.market.minimum-roi:0.10}") double minimumRoi) {
+                               @Value("${wowflipper.market.minimum-roi:0.10}") double minimumRoi,
+                               BlizzardProfessionCatalogClient blizzardCatalog) {
         this.recipes = recipes;
         this.market = market;
         this.history = history;
+        this.blizzardCatalog = blizzardCatalog;
         this.auctionHouseCut = auctionHouseCut;
         this.minimumRoi = minimumRoi;
     }
 
+    CraftingFlipService(CraftingRecipeJpaRepository recipes, CraftingMarketRepository market,
+                        DailyPriceHistoryJpaRepository history, double auctionHouseCut, double minimumRoi) {
+        this(recipes, market, history, auctionHouseCut, minimumRoi, null);
+    }
+
     public List<Profession> professions() {
-        return recipes.findLatestProfessions().stream()
-                .map(row -> new Profession(row.getProfessionId(), row.getProfessionName())).toList();
+        Map<Integer, Profession> available = new LinkedHashMap<>();
+        if (blizzardCatalog != null) {
+            blizzardCatalog.professions().forEach(profession ->
+                    available.put(profession.id(), new Profession(profession.id(), profession.name())));
+        }
+        recipes.findLatestProfessions().forEach(row -> available.putIfAbsent(row.getProfessionId(),
+                new Profession(row.getProfessionId(), row.getProfessionName())));
+        return available.values().stream().sorted(Comparator.comparing(Profession::name,
+                String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     public CraftingPage flips(Collection<Integer> selected, int page, int size) {
@@ -51,7 +72,8 @@ public class CraftingFlipService {
         }
         CraftingContext context = recipes.findLatestContext();
         if (context == null || selected == null || selected.isEmpty()) return new CraftingPage(List.of(), page, size, 0, selected == null ? List.of() : List.copyOf(selected));
-        List<CraftingRecipeEntity> selectedRecipes = recipes.findForProfessions(context.getRealmKey(), context.getGameBuild(), selected);
+        List<CraftingRecipeEntity> selectedRecipes = mergeSupportedRecipes(
+                recipes.findForProfessions(context.getRealmKey(), context.getGameBuild(), selected));
         List<Integer> itemIds = new ArrayList<>();
         selectedRecipes.stream().filter(CraftingRecipeEntity::isSupported).forEach(recipe -> {
             itemIds.add(recipe.getOutputItemId());
@@ -67,7 +89,8 @@ public class CraftingFlipService {
                 .map(CraftingMarketRow::getItemKey).distinct().toList();
         Map<String, PriceBaselineProjection> baselines = new HashMap<>();
         if (!outputKeys.isEmpty()) {
-            history.findLatestMedianPriceBaselines(outputKeys, LocalDate.now().minusDays(7), LocalDate.now())
+            LocalDate snapshotDay = LocalDate.ofInstant(context.getCompletedAt(), ZoneOffset.UTC);
+            history.findLatestMedianPriceBaselines(outputKeys, snapshotDay.minusDays(7), snapshotDay)
                     .forEach(row -> baselines.put(row.getItemKey(), row));
         }
 
@@ -110,6 +133,23 @@ public class CraftingFlipService {
         int from = (int) Math.min((long) page * size, opportunities.size());
         int to = Math.min(from + size, opportunities.size());
         return new CraftingPage(opportunities.subList(from, to), page, size, opportunities.size(), List.copyOf(selected));
+    }
+
+    private List<CraftingRecipeEntity> mergeSupportedRecipes(List<CraftingRecipeEntity> candidates) {
+        Map<String, CraftingRecipeEntity> merged = new LinkedHashMap<>();
+        for (CraftingRecipeEntity recipe : candidates) {
+            if (!recipe.isSupported() || recipe.getReagents().isEmpty()) continue;
+            String reagents = recipe.getReagents().stream()
+                    .sorted(Comparator.comparingInt(CraftingReagent::itemId).thenComparingInt(CraftingReagent::quantity))
+                    .map(reagent -> reagent.itemId() + ":" + reagent.quantity())
+                    .collect(Collectors.joining(","));
+            String signature = recipe.getProfessionId() + ":" + recipe.getOutputItemId() + ":" + reagents;
+            CraftingRecipeEntity existing = merged.get(signature);
+            if (existing == null || "BLIZZARD_API".equals(recipe.getSource())) {
+                merged.put(signature, recipe);
+            }
+        }
+        return List.copyOf(merged.values());
     }
 
     public record Profession(int id, String name) { }

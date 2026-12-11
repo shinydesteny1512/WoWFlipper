@@ -2,6 +2,7 @@ import type {
   FlipCriteria,
   CraftingPageData,
   CraftingProfession,
+  CraftingCatalogSyncStatus,
   FlipPage,
   ItemPage,
   MarketCategory,
@@ -38,4 +39,9 @@ export const api = {
   flipCriteria: () => request<FlipCriteria>("/api/flips/criteria"),
   craftingProfessions: () => request<CraftingProfession[]>("/api/crafting/professions"),
   craftingFlips: (params: URLSearchParams) => request<CraftingPageData>(`/api/crafting/flips?${params}`),
+  syncCraftingCatalog: (professionIds: number[]) => request<CraftingCatalogSyncStatus>(
+    "/api/crafting/catalog/sync",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(professionIds) },
+  ),
+  craftingCatalogSyncStatus: () => request<CraftingCatalogSyncStatus>("/api/crafting/catalog/sync/status"),
 };

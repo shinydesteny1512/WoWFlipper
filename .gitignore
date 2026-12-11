@@ -5,6 +5,6 @@
 **/.vite/
 *.log
 wow-addon/**/*.lua.bak
-**/pnpm-lock.yaml
 .idea
 .vscode
+frontend/test-results/
