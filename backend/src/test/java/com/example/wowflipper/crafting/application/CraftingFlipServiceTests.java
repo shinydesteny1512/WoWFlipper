@@ -32,7 +32,8 @@ class CraftingFlipServiceTests {
         CraftingContext context = mock(CraftingContext.class);
         when(context.getRealmKey()).thenReturn("Realm");
         when(context.getGameBuild()).thenReturn("16001");
-        when(context.getCompletedAt()).thenReturn(Instant.parse("2026-12-06T00:00:00Z"));
+        Instant marketDataAt = Instant.parse("2026-12-06T00:00:00Z");
+        when(context.getCompletedAt()).thenReturn(marketDataAt);
         when(recipes.findLatestContext()).thenReturn(context);
         when(recipes.findForProfessions("Realm", "16001", List.of(164))).thenReturn(List.of(
                 new CraftingRecipeEntity("Realm", "16001", 164, "Blacksmithing", "42", "Steel Sword",
@@ -40,13 +41,14 @@ class CraftingFlipServiceTests {
                 new CraftingRecipeEntity("Realm", "16001", 164, "Blacksmithing", "blizzard:42", "Steel Sword API",
                         123, 2, true, List.of(new CraftingReagent(456, 5)), "BLIZZARD_API")));
         CraftingMarketRow output = marketRow("output", 123, "Steel Sword", 1_000L);
+        when(output.getAvailableQuantity()).thenReturn(15L);
         CraftingMarketRow reagent = marketRow("reagent", 456, "Steel Bar", 100L);
         when(reagent.getAvailableQuantity()).thenReturn(50L);
         when(market.findLatestItemsByItemIds(Set.of(123, 456))).thenReturn(List.of(output, reagent));
         PriceBaselineProjection baseline = mock(PriceBaselineProjection.class);
         when(baseline.getItemKey()).thenReturn("output");
         when(baseline.getHistoryDays()).thenReturn(7L);
-        when(baseline.getMedianPriceCopper()).thenReturn(BigDecimal.valueOf(10_000));
+        when(baseline.getMedianPriceCopper()).thenReturn(BigDecimal.valueOf(10_001.99));
         when(history.findLatestMedianPriceBaselines(List.of("output"),
                 java.time.LocalDate.of(2026, 11, 29), java.time.LocalDate.of(2026, 12, 6)))
                 .thenReturn(List.of(baseline));
@@ -58,9 +60,18 @@ class CraftingFlipServiceTests {
         // then
         assertEquals(1, result.total());
         assertEquals(500, result.items().getFirst().materialCostCopper());
-        assertEquals(19_000, result.items().getFirst().netRevenueCopper());
-        assertEquals(18_500, result.items().getFirst().expectedProfitCopper());
-        assertEquals(37.0, result.items().getFirst().roi(), 0.0001);
+        assertEquals(19_001, result.items().getFirst().netRevenueCopper());
+        assertEquals(1_001, result.items().getFirst().auctionHouseFeeCopper());
+        assertEquals(18_501, result.items().getFirst().expectedProfitCopper());
+        assertEquals(37.002, result.items().getFirst().roi(), 0.0001);
+        assertEquals(10_001, result.items().getFirst().referencePriceCopper());
+        assertEquals(1_000, result.items().getFirst().outputBuyoutPriceCopper());
+        assertEquals(15, result.items().getFirst().outputAvailableQuantity());
+        assertEquals(10, result.items().getFirst().maximumCraftableQuantity());
+        assertEquals(50, result.items().getFirst().materials().getFirst().availableQuantity());
+        assertEquals(0.05, result.auctionHouseCut());
+        assertEquals(marketDataAt, result.marketDataAt());
+        assertEquals(86_400, result.staleAfterSeconds());
         assertEquals("output", result.items().getFirst().outputItemKey());
         assertEquals("Steel Sword API", result.items().getFirst().recipeName());
     }

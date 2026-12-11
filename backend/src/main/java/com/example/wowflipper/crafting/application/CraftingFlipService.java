@@ -14,6 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -34,24 +37,33 @@ public class CraftingFlipService {
     private final BlizzardProfessionCatalogClient blizzardCatalog;
     private final double auctionHouseCut;
     private final double minimumRoi;
+    private final Duration staleAfter;
 
     @Autowired
     public CraftingFlipService(CraftingRecipeJpaRepository recipes, CraftingMarketRepository market,
                                DailyPriceHistoryJpaRepository history,
                                @Value("${wowflipper.market.auction-house-cut:0.05}") double auctionHouseCut,
                                @Value("${wowflipper.market.minimum-roi:0.10}") double minimumRoi,
-                               BlizzardProfessionCatalogClient blizzardCatalog) {
+                               BlizzardProfessionCatalogClient blizzardCatalog,
+                               @Value("${wowflipper.market.stale-after:PT24H}") Duration staleAfter) {
         this.recipes = recipes;
         this.market = market;
         this.history = history;
         this.blizzardCatalog = blizzardCatalog;
+        this.staleAfter = staleAfter;
         this.auctionHouseCut = auctionHouseCut;
         this.minimumRoi = minimumRoi;
     }
 
     CraftingFlipService(CraftingRecipeJpaRepository recipes, CraftingMarketRepository market,
                         DailyPriceHistoryJpaRepository history, double auctionHouseCut, double minimumRoi) {
-        this(recipes, market, history, auctionHouseCut, minimumRoi, null);
+        this(recipes, market, history, auctionHouseCut, minimumRoi, null, Duration.ofHours(24));
+    }
+
+    CraftingFlipService(CraftingRecipeJpaRepository recipes, CraftingMarketRepository market,
+                        DailyPriceHistoryJpaRepository history, double auctionHouseCut, double minimumRoi,
+                        BlizzardProfessionCatalogClient blizzardCatalog) {
+        this(recipes, market, history, auctionHouseCut, minimumRoi, blizzardCatalog, Duration.ofHours(24));
     }
 
     public List<Profession> professions() {
@@ -71,7 +83,10 @@ public class CraftingFlipService {
             throw new IllegalArgumentException("Page must be non-negative and size must be 25, 50, or 100");
         }
         CraftingContext context = recipes.findLatestContext();
-        if (context == null || selected == null || selected.isEmpty()) return new CraftingPage(List.of(), page, size, 0, selected == null ? List.of() : List.copyOf(selected));
+        if (context == null) return emptyPage(page, size, selected);
+        if (selected == null || selected.isEmpty()) {
+            return emptyPage(page, size, selected, context.getCompletedAt());
+        }
         List<CraftingRecipeEntity> selectedRecipes = mergeSupportedRecipes(
                 recipes.findForProfessions(context.getRealmKey(), context.getGameBuild(), selected));
         List<Integer> itemIds = new ArrayList<>();
@@ -79,7 +94,7 @@ public class CraftingFlipService {
             itemIds.add(recipe.getOutputItemId());
             recipe.getReagents().forEach(reagent -> itemIds.add(reagent.itemId()));
         });
-        if (itemIds.isEmpty()) return new CraftingPage(List.of(), page, size, 0, List.copyOf(selected));
+        if (itemIds.isEmpty()) return emptyPage(page, size, selected, context.getCompletedAt());
 
         Map<Integer, List<CraftingMarketRow>> marketByItem = new HashMap<>();
         market.findLatestItemsByItemIds(new LinkedHashSet<>(itemIds))
@@ -98,6 +113,7 @@ public class CraftingFlipService {
         for (CraftingRecipeEntity recipe : selectedRecipes) {
             if (!recipe.isSupported() || recipe.getReagents().isEmpty()) continue;
             long materialCost = 0;
+            long maximumCraftableQuantity = Long.MAX_VALUE;
             List<MaterialCost> materials = new ArrayList<>();
             boolean complete = true;
             for (CraftingReagent reagent : recipe.getReagents()) {
@@ -108,8 +124,10 @@ public class CraftingFlipService {
                 if (cheapest == null) { complete = false; break; }
                 long cost = Math.multiplyExact(cheapest.getBuyoutPriceCopper(), reagent.quantity());
                 materialCost = Math.addExact(materialCost, cost);
+                maximumCraftableQuantity = Math.min(maximumCraftableQuantity,
+                        cheapest.getAvailableQuantity() / reagent.quantity());
                 materials.add(new MaterialCost(reagent.itemId(), cheapest.getItemName(), reagent.quantity(),
-                        cheapest.getBuyoutPriceCopper(), cost));
+                        cheapest.getBuyoutPriceCopper(), cost, cheapest.getAvailableQuantity()));
             }
             if (!complete || materialCost <= 0) continue;
             List<CraftingMarketRow> outputItems = marketByItem.getOrDefault(recipe.getOutputItemId(), List.of());
@@ -117,22 +135,36 @@ public class CraftingFlipService {
             for (CraftingMarketRow output : outputItems) {
                 PriceBaselineProjection baseline = baselines.get(output.getItemKey());
                 if (baseline == null || baseline.getHistoryDays() < 3) continue;
-                long salePrice = baseline.getMedianPriceCopper().longValue();
-                long netRevenue = BigDecimal.valueOf(salePrice).multiply(BigDecimal.valueOf(recipe.getOutputQuantity()))
-                        .multiply(BigDecimal.valueOf(1 - auctionHouseCut)).longValue();
-                long profit = netRevenue - materialCost;
+                long salePrice = baseline.getMedianPriceCopper().setScale(0, RoundingMode.FLOOR).longValueExact();
+                long grossRevenue = Math.multiplyExact(salePrice, recipe.getOutputQuantity());
+                long netRevenue = BigDecimal.valueOf(grossRevenue)
+                        .multiply(BigDecimal.valueOf(1 - auctionHouseCut))
+                        .setScale(0, RoundingMode.FLOOR).longValueExact();
+                long auctionHouseFee = Math.subtractExact(grossRevenue, netRevenue);
+                long profit = Math.subtractExact(netRevenue, materialCost);
                 double roi = (double) profit / materialCost;
                 if (profit <= 0 || roi < minimumRoi) continue;
                 opportunities.add(new CraftingOpportunity(recipe.getProfessionId(), recipe.getProfessionName(),
                         recipe.getRecipeKey(), recipe.getRecipeName(), output.getItemKey(), output.getItemId(),
                         output.getItemName(), recipe.getOutputQuantity(), materialCost, salePrice, netRevenue,
-                        profit, roi, baseline.getHistoryDays(), List.copyOf(materials)));
+                        auctionHouseFee, profit, roi, baseline.getHistoryDays(), output.getBuyoutPriceCopper(),
+                        output.getAvailableQuantity(), maximumCraftableQuantity, List.copyOf(materials)));
             }
         }
         opportunities.sort(Comparator.comparingLong(CraftingOpportunity::expectedProfitCopper).reversed());
         int from = (int) Math.min((long) page * size, opportunities.size());
         int to = Math.min(from + size, opportunities.size());
-        return new CraftingPage(opportunities.subList(from, to), page, size, opportunities.size(), List.copyOf(selected));
+        return new CraftingPage(opportunities.subList(from, to), page, size, opportunities.size(),
+                List.copyOf(selected), auctionHouseCut, context.getCompletedAt(), staleAfter.toSeconds());
+    }
+
+    private CraftingPage emptyPage(int page, int size, Collection<Integer> selected) {
+        return emptyPage(page, size, selected == null ? List.of() : List.copyOf(selected), null);
+    }
+
+    private CraftingPage emptyPage(int page, int size, Collection<Integer> selected, Instant marketDataAt) {
+        return new CraftingPage(List.of(), page, size, 0, selected == null ? List.of() : List.copyOf(selected),
+                auctionHouseCut, marketDataAt, staleAfter.toSeconds());
     }
 
     private List<CraftingRecipeEntity> mergeSupportedRecipes(List<CraftingRecipeEntity> candidates) {
@@ -153,12 +185,16 @@ public class CraftingFlipService {
     }
 
     public record Profession(int id, String name) { }
-    public record MaterialCost(int itemId, String name, int quantity, long unitBuyoutCopper, long totalCostCopper) { }
+    public record MaterialCost(int itemId, String name, int quantity, long unitBuyoutCopper, long totalCostCopper,
+                               long availableQuantity) { }
     public record CraftingOpportunity(int professionId, String professionName, String recipeId, String recipeName,
                                       String outputItemKey, int outputItemId, String outputName, int outputQuantity,
                                       long materialCostCopper, long referencePriceCopper, long netRevenueCopper,
-                                      long expectedProfitCopper, double roi, long historyDays,
+                                      long auctionHouseFeeCopper, long expectedProfitCopper, double roi, long historyDays,
+                                      Long outputBuyoutPriceCopper, long outputAvailableQuantity,
+                                      long maximumCraftableQuantity,
                                       List<MaterialCost> materials) { }
     public record CraftingPage(List<CraftingOpportunity> items, int page, int size, long total,
-                               List<Integer> selectedProfessions) { }
+                               List<Integer> selectedProfessions, double auctionHouseCut, Instant marketDataAt,
+                               long staleAfterSeconds) { }
 }

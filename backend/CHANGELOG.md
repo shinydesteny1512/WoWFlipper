@@ -1,5 +1,10 @@
 # Backend Change Log
 
+## 1.2.0 — Explain crafting market estimates (2026-12-12)
+
+- Return reagent and output availability, output Buyout, snapshot age, and recipe input capacity with crafting opportunities.
+- Round historical prices, auction-house fees, and net revenue down to whole copper and expose the fee per craft.
+
 ## 1.1.0 — Merge Blizzard and add-on profession catalogs (2026-12-11)
 
 - Load selected profession and recipe data from Blizzard's static Game Data API, with per-product namespace configuration.
