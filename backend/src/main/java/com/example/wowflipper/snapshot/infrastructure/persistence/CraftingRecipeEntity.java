@@ -31,6 +31,8 @@ public class CraftingRecipeEntity {
     private String professionName;
     @Column(name = "recipe_key", nullable = false, length = 80)
     private String recipeKey;
+    @Column(name = "source", nullable = false, length = 20)
+    private String source;
     @Column(name = "recipe_name", nullable = false, length = 300)
     private String recipeName;
     @Column(name = "output_item_id", nullable = false)
@@ -49,11 +51,19 @@ public class CraftingRecipeEntity {
     public CraftingRecipeEntity(String realmKey, String gameBuild, int professionId, String professionName,
                                String recipeKey, String recipeName, int outputItemId, int outputQuantity,
                                boolean supported, List<CraftingReagent> reagents) {
+        this(realmKey, gameBuild, professionId, professionName, recipeKey, recipeName, outputItemId,
+                outputQuantity, supported, reagents, "ADDON");
+    }
+
+    public CraftingRecipeEntity(String realmKey, String gameBuild, int professionId, String professionName,
+                                String recipeKey, String recipeName, int outputItemId, int outputQuantity,
+                                boolean supported, List<CraftingReagent> reagents, String source) {
         this.realmKey = realmKey;
         this.gameBuild = gameBuild;
         this.professionId = professionId;
         this.professionName = professionName;
         this.recipeKey = recipeKey;
+        this.source = source;
         this.recipeName = recipeName;
         this.outputItemId = outputItemId;
         this.outputQuantity = outputQuantity;

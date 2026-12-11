@@ -29,6 +29,7 @@ wowflipper:
     client-id: ${WOWFLIPPER_BNET_CLIENT_ID:}
     client-secret: ${WOWFLIPPER_BNET_CLIENT_SECRET:}
     region: ${WOWFLIPPER_BNET_REGION:eu}
+    product: ${WOWFLIPPER_BNET_PRODUCT:forever}
     locale: ${WOWFLIPPER_BNET_LOCALE:en_US}
   export:
     path: ${WOWFLIPPER_EXPORT_PATH:}

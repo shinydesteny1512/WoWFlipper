@@ -118,6 +118,14 @@ export interface FlipCriteria {
 }
 
 export interface CraftingProfession { id: number; name: string }
+export interface CraftingCatalogSyncStatus {
+  state: "idle" | "running" | "completed" | "failed";
+  message: string;
+  processed: number;
+  total: number;
+  recipesStored: number;
+  updatedAt: string;
+}
 export interface CraftingMaterial { itemId: number; name: string; quantity: number; unitBuyoutCopper: number; totalCostCopper: number }
 export interface CraftingOpportunity {
   professionId: number; professionName: string; recipeId: string; recipeName: string;

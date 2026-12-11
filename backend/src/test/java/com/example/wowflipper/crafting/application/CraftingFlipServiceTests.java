@@ -2,8 +2,10 @@ package com.example.wowflipper.crafting.application;
 
 import com.example.wowflipper.crafting.infrastructure.CraftingMarketRepository;
 import com.example.wowflipper.crafting.infrastructure.CraftingMarketRow;
+import com.example.wowflipper.crafting.infrastructure.BlizzardProfessionCatalogClient;
 import com.example.wowflipper.shared.CraftingReagent;
 import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingContext;
+import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingProfessionRow;
 import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipeEntity;
 import com.example.wowflipper.snapshot.infrastructure.persistence.CraftingRecipeJpaRepository;
 import com.example.wowflipper.snapshot.infrastructure.persistence.DailyPriceHistoryJpaRepository;
@@ -30,10 +32,13 @@ class CraftingFlipServiceTests {
         CraftingContext context = mock(CraftingContext.class);
         when(context.getRealmKey()).thenReturn("Realm");
         when(context.getGameBuild()).thenReturn("16001");
+        when(context.getCompletedAt()).thenReturn(Instant.parse("2026-12-06T00:00:00Z"));
         when(recipes.findLatestContext()).thenReturn(context);
         when(recipes.findForProfessions("Realm", "16001", List.of(164))).thenReturn(List.of(
                 new CraftingRecipeEntity("Realm", "16001", 164, "Blacksmithing", "42", "Steel Sword",
-                        123, 2, true, List.of(new CraftingReagent(456, 5)))));
+                        123, 2, true, List.of(new CraftingReagent(456, 5))),
+                new CraftingRecipeEntity("Realm", "16001", 164, "Blacksmithing", "blizzard:42", "Steel Sword API",
+                        123, 2, true, List.of(new CraftingReagent(456, 5)), "BLIZZARD_API")));
         CraftingMarketRow output = marketRow("output", 123, "Steel Sword", 1_000L);
         CraftingMarketRow reagent = marketRow("reagent", 456, "Steel Bar", 100L);
         when(reagent.getAvailableQuantity()).thenReturn(50L);
@@ -43,7 +48,8 @@ class CraftingFlipServiceTests {
         when(baseline.getHistoryDays()).thenReturn(7L);
         when(baseline.getMedianPriceCopper()).thenReturn(BigDecimal.valueOf(10_000));
         when(history.findLatestMedianPriceBaselines(List.of("output"),
-                java.time.LocalDate.now().minusDays(7), java.time.LocalDate.now())).thenReturn(List.of(baseline));
+                java.time.LocalDate.of(2026, 11, 29), java.time.LocalDate.of(2026, 12, 6)))
+                .thenReturn(List.of(baseline));
         CraftingFlipService service = new CraftingFlipService(recipes, market, history, 0.05, 0.10);
 
         // when
@@ -56,6 +62,28 @@ class CraftingFlipServiceTests {
         assertEquals(18_500, result.items().getFirst().expectedProfitCopper());
         assertEquals(37.0, result.items().getFirst().roi(), 0.0001);
         assertEquals("output", result.items().getFirst().outputItemKey());
+        assertEquals("Steel Sword API", result.items().getFirst().recipeName());
+    }
+
+    @Test
+    void includesBlizzardProfessionsAlongsideAddOnProfessions() {
+        // given
+        var localProfession = mock(CraftingProfessionRow.class);
+        when(localProfession.getProfessionId()).thenReturn(164);
+        when(localProfession.getProfessionName()).thenReturn("Blacksmithing from add-on");
+        when(recipes.findLatestProfessions()).thenReturn(List.of(localProfession));
+        BlizzardProfessionCatalogClient catalog = mock(BlizzardProfessionCatalogClient.class);
+        when(catalog.professions()).thenReturn(List.of(
+                new BlizzardProfessionCatalogClient.ProfessionSummary(164, "Blacksmithing"),
+                new BlizzardProfessionCatalogClient.ProfessionSummary(171, "Alchemy")));
+        CraftingFlipService service = new CraftingFlipService(recipes, market, history, 0.05, 0.10, catalog);
+
+        // when
+        var result = service.professions();
+
+        // then
+        assertEquals(List.of(new CraftingFlipService.Profession(171, "Alchemy"),
+                new CraftingFlipService.Profession(164, "Blacksmithing")), result);
     }
 
     private CraftingMarketRow marketRow(String key, int itemId, String name, Long buyout) {

@@ -1,5 +1,10 @@
 # Backend Change Log
 
+## 1.1.0 — Merge Blizzard and add-on profession catalogs (2026-12-11)
+
+- Load selected profession and recipe data from Blizzard's static Game Data API, with per-product namespace configuration.
+- Preserve API and add-on recipe sources separately; prefer complete API entries and retain add-on data as fallback.
+
 ## 1.0.12 — Preserve crafting recipes during price analysis (2026-12-09)
 
 - Keep exported professions and recipes when the anomaly detector creates the analyzed snapshot.

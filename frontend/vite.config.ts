@@ -13,5 +13,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     clearMocks: true,
+    reporters: ["default", "junit"],
+    outputFile: { junit: "./test-results/junit.xml" },
   },
 });

@@ -1,5 +1,6 @@
 package com.example.wowflipper.market.infrastructure;
 
+import com.example.wowflipper.shared.BattleNetGameDataClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -25,11 +26,11 @@ class BattleNetItemMediaResolverTests {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://oauth.battle.net/token"))
                 .andRespond(withSuccess("{\"access_token\":\"token\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/item/19019?namespace=static-eu&locale=en_US"))
+        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/item/19019?namespace=static-forever-eu&locale=en_US"))
                 .andRespond(withSuccess("{\"name\":\"Thunderfury\",\"item_class\":{\"id\":2,\"name\":\"Weapon\"},\"item_subclass\":{\"id\":7,\"name\":\"One-Handed Swords\"}}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/item-class/2?namespace=static-eu&locale=en_US"))
+        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/item-class/2?namespace=static-forever-eu&locale=en_US"))
                 .andRespond(withSuccess("{\"id\":2,\"name\":\"Weapon\",\"item_subclasses\":[{\"id\":7,\"name\":\"One-Handed Swords\"}]}", MediaType.APPLICATION_JSON));
-        BattleNetItemMediaResolver resolver = new BattleNetItemMediaResolver(builder.build(), "client", "secret", "eu");
+        BattleNetItemMediaResolver resolver = resolver(builder, "client", "secret");
 
         // when
         var item = resolver.resolveItemMetadata(19019);
@@ -54,10 +55,10 @@ class BattleNetItemMediaResolverTests {
         server.expect(requestTo("https://oauth.battle.net/token"))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess("{\"access_token\":\"token\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-eu&locale=en_US"))
+        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-forever-eu&locale=en_US"))
                 .andExpect(header("Authorization", "Bearer token"))
                 .andRespond(withSuccess("{\"assets\":[{\"key\":\"icon\",\"value\":\"https://render-eu.worldofwarcraft.com/icons/56/icon.jpg\"}]}", MediaType.APPLICATION_JSON));
-        BattleNetItemMediaResolver resolver = new BattleNetItemMediaResolver(builder.build(), "client", "secret", "eu");
+        BattleNetItemMediaResolver resolver = resolver(builder, "client", "secret");
 
         // when
         Optional<URI> first = resolver.resolveIconUrl(19019);
@@ -72,7 +73,7 @@ class BattleNetItemMediaResolverTests {
     @Test
     void skipsLookupWhenCredentialsAreMissing() {
         // given
-        BattleNetItemMediaResolver resolver = new BattleNetItemMediaResolver(RestClient.builder().build(), "", "", "eu");
+        BattleNetItemMediaResolver resolver = resolver(RestClient.builder(), "", "");
 
         // when
         Optional<URI> result = resolver.resolveIconUrl(19019);
@@ -88,9 +89,9 @@ class BattleNetItemMediaResolverTests {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://oauth.battle.net/token"))
                 .andRespond(withSuccess("{\"access_token\":\"token\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-eu&locale=en_US"))
+        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-forever-eu&locale=en_US"))
                 .andRespond(withSuccess("{\"assets\":[{\"key\":\"icon\",\"value\":\"https://example.com/icon.jpg\"}]}", MediaType.APPLICATION_JSON));
-        BattleNetItemMediaResolver resolver = new BattleNetItemMediaResolver(builder.build(), "client", "secret", "eu");
+        BattleNetItemMediaResolver resolver = resolver(builder, "client", "secret");
 
         // when
         Optional<URI> result = resolver.resolveIconUrl(19019);
@@ -107,9 +108,9 @@ class BattleNetItemMediaResolverTests {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://oauth.battle.net/token"))
                 .andRespond(withSuccess("{\"access_token\":\"token\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-eu&locale=en_US"))
+        server.expect(requestTo("https://eu.api.blizzard.com/data/wow/media/item/19019?namespace=static-forever-eu&locale=en_US"))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
-        BattleNetItemMediaResolver resolver = new BattleNetItemMediaResolver(builder.build(), "client", "secret", "eu");
+        BattleNetItemMediaResolver resolver = resolver(builder, "client", "secret");
 
         // when
         Optional<URI> first = resolver.resolveIconUrl(19019);
@@ -119,5 +120,11 @@ class BattleNetItemMediaResolverTests {
         assertThat(first).isEmpty();
         assertThat(second).isEmpty();
         server.verify();
+    }
+
+    private BattleNetItemMediaResolver resolver(RestClient.Builder builder, String clientId, String clientSecret) {
+        BattleNetGameDataClient client = new BattleNetGameDataClient(
+                builder.build(), clientId, clientSecret, "eu", "forever", "en_US");
+        return new BattleNetItemMediaResolver(client);
     }
 }

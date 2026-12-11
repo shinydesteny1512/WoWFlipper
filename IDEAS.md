@@ -27,11 +27,10 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-003 — Explore profession and crafting flips
 
-- **Status:** Partially implemented
+- **Status:** Implemented
 - **Goal:** Identify items that may be profitable to craft from their required materials.
-- **Implemented:** The crafting page supports a persistent multi-select profession filter; the add-on captures the currently open profession's recipe schematics and reagents, the backend persists them, and crafting flips use current reagent Buyouts plus the output's seven-day median.
-- **Still open:** Integrate Blizzard profession/recipe endpoints as a primary source where supported and merge that catalog with the add-on export. The current working path is the add-on source.
-- **Data limits:** Add-on recipe capture can only read the profession currently open in the game client. Open each relevant profession and reload WoW before syncing. Recipes with alternative/optional reagents or unresolved market prices are omitted. Ambiguous output variants are excluded rather than mapped to the wrong Auctionator key.
+  - **Implemented:** The crafting page supports a persistent multi-select profession filter and can sync selected professions from Blizzard's static Profession, Skill Tier, and Recipe Game Data endpoints. Complete API recipes are preferred and merged with add-on-captured recipes by profession, output, and reagent signature. API records missing reagent data are excluded from recommendations so a complete matching add-on recipe can serve as fallback. The add-on continues to capture the currently open profession's recipe schematics. Crafting flips compare current reagent Buyouts with the output's seven-day median from before the latest market snapshot.
+- **Data limits:** Blizzard API data depends on the configured product namespace and may omit recipe details. API recipe catalogs are fetched on demand for selected professions. Add-on capture still requires opening the profession in WoW and reloading before snapshot sync. Recipes with unresolved market prices, optional/alternative reagents, or ambiguous output variants are omitted rather than presented as reliable flips.
 - **References:** [WoW Game Data API](https://community.developer.battle.net/documentation/world-of-warcraft/game-data-apis), [Blizzard API profession endpoints](https://us.forums.blizzard.com/en/blizzard/t/world-of-warcraft-api-patch-notes-20200414/5680), [WoW client recipe schematic API](https://warcraft.wiki.gg/wiki/API:C_TradeSkillUI.GetRecipeSchematic)
 
 ---
@@ -42,5 +41,95 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 - **Goal:** Let users use WoWFlipper in multiple languages.
 - **Scope:** Internationalize user-facing frontend text and API error messages, add translation catalogs, and format dates and numbers according to the selected locale.
 - **Feasibility checks:** Choose initial locales, decide how the user's locale is selected and persisted, and keep item names and game-provided category labels distinct from WoWFlipper's translated interface text.
+
+---
+
+## IDEA-005 — Make snapshot synchronization a durable background job
+
+- **Status:** Collected; not implemented
+- **Goal:** Keep long imports reliable when the browser disconnects or the backend restarts.
+- **Scope:** Return a synchronization job ID immediately, process the import in the background, and persist its state and progress so the frontend can reconnect and continue monitoring it. Define cancellation and restart behavior.
+- **Feasibility checks:** Preserve the current single-import-at-a-time rule, idempotency, and transactional snapshot writes. Keep the local-only deployment simple; a distributed queue is likely unnecessary.
+
+---
+
+## IDEA-006 — Add continuous integration checks
+
+- **Status:** Implemented
+- **Goal:** Catch backend, frontend, and add-on regressions before changes are merged or published.
+- **Implemented:** GitHub Actions verifies backend tests, PostgreSQL integration tests, and the 80% JaCoCo line-coverage gate; frontend frozen-lockfile install, tests, and production build; and add-on Lua 5.1 syntax plus Luacheck. Actions are SHA-pinned, Dependabot checks Actions/Maven/npm weekly, and reports are retained as artifacts for seven days.
+- **GitHub setup:** Configure a ruleset for `master` that requires pull requests and the `Required CI checks` status. This repository setting cannot be stored in workflow YAML.
+
+---
+
+## IDEA-007 — Optimize market search and flip queries
+
+- **Status:** Collected; not implemented
+- **Goal:** Keep browsing and flip pagination responsive as snapshots and price history grow.
+- **Scope:** Measure the existing PostgreSQL query plans. Improve substring item-name search with an appropriate index or a revised search strategy. Reduce repeated history-baseline and total calculations in flip queries; evaluate precomputed candidates or keyset pagination if measurements justify them.
+- **Feasibility checks:** Use representative full-snapshot data and `EXPLAIN ANALYZE` before adding indexes or changing pagination semantics.
+
+---
+
+## IDEA-008 — Define snapshot and bundled-data lifecycle
+
+- **Status:** Collected; not implemented
+- **Goal:** Control database growth and avoid making every backend release carry development-only market data.
+- **Scope:** Decide how many full snapshots and daily history rows to retain, and provide cleanup or archival tooling. Keep the large bundled Auctionator snapshot available as optional seed data without necessarily packaging it in every production artifact.
+- **Feasibility checks:** Preserve the latest usable snapshot, required history for flip calculations, and a documented way to seed a new local database without WoW.
+
+---
+
+## IDEA-009 — Make price anomaly detection explainable and configurable
+
+- **Status:** Collected; not implemented
+- **Goal:** Help users distinguish genuine opportunities from suspicious listings and false positives.
+- **Scope:** Show the baseline price, observed price, threshold, and available history behind each flag. Make anomaly thresholds configurable and provide a way to dismiss or review known false positives.
+- **Feasibility checks:** Keep low-history items clearly marked as having insufficient evidence; never silently treat them as normal-priced recommendations.
+
+---
+
+## IDEA-010 — Show confidence and liquidity for crafting flips
+
+- **Status:** Collected; not implemented
+- **Goal:** Make crafting profit estimates more useful for deciding whether a recipe can realistically be executed.
+- **Scope:** Show reagent and output price age, available quantities, and history depth alongside profit. Apply a consistent integer-copper rounding policy and identify estimates that rely on thin market data.
+- **Feasibility checks:** Keep assumptions visible, account for output quantity and auction-house fees, and avoid implying that a historical median guarantees a sale.
+
+---
+
+## IDEA-011 — Group identical items while preserving variants
+
+- **Status:** Collected; not implemented
+- **Goal:** Reduce duplicate-looking rows in the market without losing Auctionator variant pricing.
+- **Scope:** Offer a grouped view by base item ID with expandable variant rows, each retaining its full Auctionator item key, price, and quantity. Keep variant-level item details and history available.
+- **Feasibility checks:** Do not merge equipment variants when their item level, stats, or other Auctionator key data can change value.
+
+---
+
+## IDEA-012 — Split frontend routes into feature modules
+
+- **Status:** Collected; not implemented
+- **Goal:** Make frontend pages easier to change and review independently.
+- **Scope:** Move route-specific loaders, components, and page behavior out of the central router into dashboard, market, item, flip, and crafting feature modules. Keep shared API and UI components reusable.
+- **Feasibility checks:** Preserve URL-driven filters and pagination, route error boundaries, and current navigation behavior during the refactor.
+
+---
+
+## IDEA-013 — Add frontend route and synchronization tests
+
+- **Status:** Collected; not implemented
+- **Goal:** Cover important user flows, not only isolated shared components and helpers.
+- **Scope:** Test route loading, API failures, snapshot synchronization and progress polling, market filters, and flip/crafting pagination using mocked API responses.
+- **Feasibility checks:** Keep tests focused on observable behavior and avoid reproducing business logic inside test code.
+
+---
+
+## IDEA-014 — Isolate Auctionator and WoW API compatibility
+
+- **Status:** Collected; not implemented
+- **Goal:** Make add-on failures easier to diagnose when Auctionator or WoW client APIs change.
+- **Scope:** Isolate Auctionator event and database-key calls behind a small compatibility layer, report unsupported capabilities clearly, and test pure export transformations against representative captured fixtures.
+- **Feasibility checks:** Keep fixtures free of account-specific data and avoid depending on live game APIs in automated tests.
 
 ---

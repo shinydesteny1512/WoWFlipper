@@ -258,5 +258,8 @@ h2 { margin: 5px 0 0; color: #e9ebf1; font-size: 17px; }
 .profession-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .profession-filter label { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; cursor: pointer; }
 .profession-filter input { accent-color: var(--gold); }
+.catalog-sync-control { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 16px; }
+.catalog-sync-control > small { color: var(--muted); font-size: 11px; }
+.catalog-sync-control .sync-monitor { width: min(460px, 100%); }
 .text-button { border: 0; background: transparent; color: var(--gold); font: inherit; cursor: pointer; padding: 5px 8px; }
 .crafting-materials { display: block; max-width: 280px; color: var(--muted); line-height: 1.5; }
