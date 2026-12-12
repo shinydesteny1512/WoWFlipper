@@ -58,6 +58,7 @@ class SnapshotImportServiceTests {
 
   private SnapshotImportService service(String exportPath, SnapshotSyncMonitor monitor) {
     return new SnapshotImportService(exportPath, parser, mapper, validation, fingerprint, writer, snapshots, monitor,
-        new SnapshotPriceAnomalyDetector(realms, history), snapshotItems);
+        new SnapshotPriceAnomalyDetector(realms, history, new java.math.BigDecimal("0.5"),
+            new java.math.BigDecimal("3.0")), snapshotItems);
   }
 }

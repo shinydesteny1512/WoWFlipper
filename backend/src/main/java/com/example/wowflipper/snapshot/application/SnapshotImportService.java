@@ -159,13 +159,16 @@ public class SnapshotImportService {
                     .map(row -> new PriceAnomaly(row.getItemKey(), row.getItemId(), row.getName(),
                             row.getBidAnomalyType(), row.getBidPriceCopper(),
                             row.getPriceAnomalyType(), row.getBuyoutPriceCopper(),
-                            row.getAnomalyReferencePriceCopper(), row.getHistoryAnomalyType(),
+                            row.getAnomalyReferencePriceCopper(), row.getAnomalyHistoryDays(),
+                            row.getAnomalyLowThresholdCopper(), row.getAnomalyHighThresholdCopper(), row.getHistoryAnomalyType(),
                             row.getExcludedHistoryPointCount(), row.getHistoryAnomalyPriceCopper(),
                             row.getHistoryAnomalyDay()))
                     .toList();
+            long insufficientHistoryCount = snapshotItems.countItemsWithInsufficientHistory(
+                    snapshot.getSnapshotId(), anomalyDetector.minimumHistoryDays());
             return new SnapshotSummary(snapshot.getSnapshotId(), snapshot.getRealm(), snapshot.getGameBuild(),
                     snapshot.getCompletedAt(), snapshot.getItemCount(), snapshot.getImportedAt(), snapshot.getScanType(),
-                    snapshotItems.countPriceAnomalies(snapshot.getSnapshotId()), anomalies);
+                    snapshotItems.countPriceAnomalies(snapshot.getSnapshotId()), insufficientHistoryCount, anomalies);
         });
     }
 
@@ -181,12 +184,14 @@ public class SnapshotImportService {
 
     public record SnapshotSummary(String snapshotId, String realm, String gameBuild,
                                   java.time.Instant completedAt, int itemCount, java.time.Instant importedAt,
-                                  String scanType, long priceAnomalyCount, java.util.List<PriceAnomaly> priceAnomalies) {
+                                  String scanType, long priceAnomalyCount, long insufficientHistoryItemCount,
+                                  java.util.List<PriceAnomaly> priceAnomalies) {
     }
 
     public record PriceAnomaly(String itemKey, int itemId, String name, String bidAnomalyType,
                                Long bidPriceCopper, String priceAnomalyType,
                                Long buyoutPriceCopper, Long referencePriceCopper,
+                               int historyDays, Long lowThresholdCopper, Long highThresholdCopper,
                                String historyAnomalyType, int excludedHistoryPointCount,
                                Long historyAnomalyPriceCopper, java.time.LocalDate historyAnomalyDay) {
     }

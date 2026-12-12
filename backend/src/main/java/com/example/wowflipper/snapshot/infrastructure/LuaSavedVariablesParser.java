@@ -148,9 +148,8 @@ public final class LuaSavedVariablesParser {
                     case 't' -> result.append('\t');
                     case 'v' -> result.append('\u000b');
                     case '\\', '\'', '"' -> result.append(escaped);
-                    case '\n' -> result.append('\n');
-                    case '\r' -> {
-                        if (!atEnd() && peek() == '\n') advance();
+                    case '\n', '\r' -> {
+                        if (escaped == '\r' && !atEnd() && peek() == '\n') advance();
                         result.append('\n');
                     }
                     case 'z' -> skipWhitespace();
@@ -196,7 +195,11 @@ public final class LuaSavedVariablesParser {
             while (!atEnd() && Character.isDigit(peek())) advance();
             if (!atEnd() && peek() == '.') {
                 advance();
-                while (!atEnd() && Character.isDigit(peek())) advance();
+                if (!atEnd() && Character.isDigit(peek())) {
+                    do {
+                        advance();
+                    } while (!atEnd() && Character.isDigit(peek()));
+                }
             }
             if (!atEnd() && (peek() == 'e' || peek() == 'E')) {
                 advance();

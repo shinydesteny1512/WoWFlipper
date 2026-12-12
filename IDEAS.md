@@ -82,10 +82,10 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-009 — Make price anomaly detection explainable and configurable
 
-- **Status:** Collected; not implemented
+- **Status:** Implemented
 - **Goal:** Help users distinguish genuine opportunities from suspicious listings and false positives.
-- **Scope:** Show the baseline price, observed price, threshold, and available history behind each flag. Make anomaly thresholds configurable and provide a way to dismiss or review known false positives.
-- **Feasibility checks:** Keep low-history items clearly marked as having insufficient evidence; never silently treat them as normal-priced recommendations.
+- **Implemented:** Configurable low/high price factors; alerts include the observed and seven-day median prices, both threshold limits, and available history depth. The frontend counts items with insufficient history separately. Users can review/dismiss alert entries in the current browser; review state never changes anomaly exclusions or flip eligibility.
+- **Feasibility checks:** Items without the minimum history remain explicitly marked as insufficient evidence and cannot qualify for history-based flip recommendations.
 
 ---
 

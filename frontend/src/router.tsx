@@ -14,6 +14,7 @@ import { SnapshotBadge } from "./shared/ui/SnapshotBadge";
 import { formatDate, formatRoi, formatMoney } from "./shared/ui/format";
 import { resolveProfessionSelection } from "./features/crafting/professionSelection";
 import { formatSnapshotAge, getHistoryCoverage, isSnapshotStale } from "./features/crafting/marketData";
+import { PriceAnomalyNotice } from "./features/market/PriceAnomalyNotice";
 
 async function rootLoader() {
   return { snapshot: await api.latestSnapshot() };
@@ -172,17 +173,8 @@ function RootLayout() {
     </aside>
     <main className="main-area">
       <header className="topbar"><div className="breadcrumb">WoWFlipper <span>/</span> {location.pathname === "/" ? "Overview" : location.pathname.startsWith("/market") ? "Market" : location.pathname.startsWith("/items") ? "Item" : "Flip opportunities"}</div><div className="topbar-right"><SnapshotBadge snapshot={snapshot}/><SnapshotSyncButton/></div></header>
-      {snapshot.priceAnomalyCount ? <section className="price-anomaly-notice" role="alert">
-        <div><strong>Potential price manipulation detected</strong><p>{snapshot.priceAnomalyCount} item{snapshot.priceAnomalyCount === 1 ? "" : "s"} had prices outside the normal range. Suspicious buyouts are excluded from flips, and outlier daily lows are excluded from price history.</p></div>
-        {snapshot.priceAnomalies?.length ? <ul>{snapshot.priceAnomalies.slice(0, 8).map((anomaly) => <li key={anomaly.itemKey}>
-          <Link to={`/items/${encodeURIComponent(anomaly.itemKey)}`}>{anomaly.name}</Link>
-          <span>{anomaly.priceAnomalyType === "LOW_PRICE" ? "Buyout below 50% of baseline" : anomaly.priceAnomalyType === "HIGH_PRICE" ? "Buyout above 3× baseline" : anomaly.bidAnomalyType === "HIGH_PRICE" ? "Next bid above 3× baseline" : "Historical price outlier"}</span>
-          {anomaly.bidAnomalyType != null && <small><Price copper={anomaly.bidPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
-          {anomaly.priceAnomalyType != null && anomaly.buyoutPriceCopper != null && anomaly.referencePriceCopper != null && <small><Price copper={anomaly.buyoutPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
-          {anomaly.excludedHistoryPointCount > 0 && <small>{anomaly.excludedHistoryPointCount} daily low(s) excluded; {anomaly.historyAnomalyDay} price <Price copper={anomaly.historyAnomalyPriceCopper}/> · reference <Price copper={anomaly.referencePriceCopper}/></small>}
-        </li>)}</ul> : null}
-        {snapshot.priceAnomalyCount > (snapshot.priceAnomalies?.length ?? 0) && <small>Showing {snapshot.priceAnomalies?.length ?? 0} of {snapshot.priceAnomalyCount} flagged items.</small>}
-      </section> : null}
+      <PriceAnomalyNotice realm={snapshot.realm ?? ""} anomalyCount={snapshot.priceAnomalyCount ?? 0}
+        insufficientHistoryItemCount={snapshot.insufficientHistoryItemCount ?? 0} anomalies={snapshot.priceAnomalies ?? []}/>
       <div className="page-content"><Outlet /></div>
     </main>
   </div>;

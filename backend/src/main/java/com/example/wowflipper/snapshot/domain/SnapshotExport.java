@@ -60,6 +60,9 @@ public record SnapshotExport(
             String bidAnomalyType,
             String priceAnomalyType,
             Long anomalyReferencePriceCopper,
+            int anomalyHistoryDays,
+            Long anomalyLowThresholdCopper,
+            Long anomalyHighThresholdCopper,
             String historyAnomalyType,
             int excludedHistoryPointCount,
             Long historyAnomalyPriceCopper,
@@ -69,30 +72,34 @@ public record SnapshotExport(
                             int subclassId, String subclassName, Integer quality, Long iconFileId,
                             long unitPriceCopper, long availableQuantity, Long buyoutPriceCopper, Long bidPriceCopper) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality, iconFileId,
-                    unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper, null, null, null, null, 0,
-                    null, null);
+                    unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper, null, null, null, 0,
+                    null, null, null, 0, null, null);
         }
 
         public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
                             int subclassId, String subclassName, Integer quality,
                             long unitPriceCopper, long availableQuantity) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality,
-                    null, unitPriceCopper, availableQuantity, unitPriceCopper, null, null, null, null, null, 0, null, null);
+                    null, unitPriceCopper, availableQuantity, unitPriceCopper,
+                    null, null, null, null, 0, null, null, null, 0, null, null);
         }
 
         public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
                             int subclassId, String subclassName, Integer quality, Long iconFileId,
                             long unitPriceCopper, long availableQuantity) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality,
-                    iconFileId, unitPriceCopper, availableQuantity, unitPriceCopper, null, null, null, null, null, 0, null, null);
+                    iconFileId, unitPriceCopper, availableQuantity, unitPriceCopper,
+                    null, null, null, null, 0, null, null, null, 0, null, null);
         }
 
         public SnapshotItem withPriceAnomalies(String buyoutAnomalyType, String bidAnomalyType, Long referencePrice,
+                                               int historyDays, Long lowThreshold, Long highThreshold,
                                                String historyType, int excludedHistoryCount,
                                                Long historyAnomalyPrice, LocalDate historyAnomalyDay) {
             return new SnapshotItem(itemKey, itemId, name, classId, className, subclassId, subclassName,
                     quality, iconFileId, unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper,
-                    bidAnomalyType, buyoutAnomalyType, referencePrice, historyType, excludedHistoryCount,
+                    bidAnomalyType, buyoutAnomalyType, referencePrice, historyDays, lowThreshold, highThreshold,
+                    historyType, excludedHistoryCount,
                     historyAnomalyPrice, historyAnomalyDay);
         }
     }

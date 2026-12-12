@@ -45,6 +45,12 @@ public class SnapshotItemEntity {
     private String priceAnomalyType;
     @Column(name = "anomaly_reference_price_copper")
     private Long anomalyReferencePriceCopper;
+    @Column(name = "anomaly_history_days", nullable = false)
+    private int anomalyHistoryDays;
+    @Column(name = "anomaly_low_threshold_copper")
+    private Long anomalyLowThresholdCopper;
+    @Column(name = "anomaly_high_threshold_copper")
+    private Long anomalyHighThresholdCopper;
     @Column(name = "history_anomaly_type", length = 20)
     private String historyAnomalyType;
     @Column(name = "excluded_history_point_count", nullable = false)
@@ -64,7 +70,7 @@ public class SnapshotItemEntity {
                               Long iconFileId, long unitPriceCopper, long availableQuantity) {
         this(snapshot, itemKey, itemId, itemName, classId, className, subclassId, subclassName,
                 quality, iconFileId, unitPriceCopper, availableQuantity, unitPriceCopper,
-                null, null, null, null, null, 0, null, null);
+                null, null, null, null, 0, null, null, null, 0, null, null);
     }
 
     public SnapshotItemEntity(MarketSnapshotEntity snapshot, String itemKey, int itemId, String itemName,
@@ -73,14 +79,16 @@ public class SnapshotItemEntity {
                               Long buyoutPriceCopper, Long bidPriceCopper) {
         this(snapshot, itemKey, itemId, itemName, classId, className, subclassId, subclassName,
                 quality, iconFileId, unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper,
-                null, null, null, null, 0, null, null);
+                null, null, null, 0, null, null, null, 0, null, null);
     }
 
     public SnapshotItemEntity(MarketSnapshotEntity snapshot, String itemKey, int itemId, String itemName,
                               int classId, String className, int subclassId, String subclassName, Integer quality,
                               Long iconFileId, long unitPriceCopper, long availableQuantity,
                               Long buyoutPriceCopper, Long bidPriceCopper, String bidAnomalyType, String priceAnomalyType,
-                              Long anomalyReferencePriceCopper, String historyAnomalyType, int excludedHistoryPointCount,
+                              Long anomalyReferencePriceCopper, int anomalyHistoryDays,
+                              Long anomalyLowThresholdCopper, Long anomalyHighThresholdCopper,
+                              String historyAnomalyType, int excludedHistoryPointCount,
                               Long historyAnomalyPriceCopper, LocalDate historyAnomalyDay) {
         this.snapshot = snapshot;
         this.itemKey = itemKey;
@@ -98,6 +106,9 @@ public class SnapshotItemEntity {
         this.bidAnomalyType = bidAnomalyType;
         this.priceAnomalyType = priceAnomalyType;
         this.anomalyReferencePriceCopper = anomalyReferencePriceCopper;
+        this.anomalyHistoryDays = anomalyHistoryDays;
+        this.anomalyLowThresholdCopper = anomalyLowThresholdCopper;
+        this.anomalyHighThresholdCopper = anomalyHighThresholdCopper;
         this.historyAnomalyType = historyAnomalyType;
         this.excludedHistoryPointCount = excludedHistoryPointCount;
         this.historyAnomalyPriceCopper = historyAnomalyPriceCopper;

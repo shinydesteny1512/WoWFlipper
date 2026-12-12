@@ -1,5 +1,11 @@
 # Frontend Change Log
 
+## 1.3.0 — Explain and review price anomaly alerts (2026-12-12)
+
+- Show observed prices, median references, configured threshold limits, and history depth for each alert.
+- Let users mark alerts reviewed in the current browser without changing flip safety filters.
+- Clearly count items that have insufficient history for reliable recommendations.
+
 ## 1.2.0 — Show crafting market confidence and liquidity (2026-12-12)
 
 - Show reagent and output supply, age of snapshot prices, and seven-day history coverage beside crafting estimates.

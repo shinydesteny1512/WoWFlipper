@@ -68,6 +68,7 @@ class SnapshotImportIntegrationTests {
     HttpResponse<String> latest = get("/api/snapshots/latest");
     org.junit.jupiter.api.Assertions.assertTrue(latest.body().contains("\"status\":\"ready\""));
     org.junit.jupiter.api.Assertions.assertTrue(latest.body().contains("FixtureRealm:16001:1796515200:1"));
+    org.junit.jupiter.api.Assertions.assertTrue(latest.body().contains("\"insufficientHistoryItemCount\":"));
 
     HttpResponse<String> market = get("/api/items?size=20");
     assertEquals(200, market.statusCode());

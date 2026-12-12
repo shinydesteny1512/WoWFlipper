@@ -6,7 +6,7 @@ import com.example.wowflipper.snapshot.domain.SnapshotExport.SnapshotItem;
 import com.example.wowflipper.snapshot.infrastructure.persistence.DailyPriceHistoryJpaRepository;
 import com.example.wowflipper.snapshot.infrastructure.persistence.GameRealmJpaRepository;
 import com.example.wowflipper.snapshot.infrastructure.persistence.PriceBaselineProjection;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,14 +16,28 @@ import java.time.ZoneOffset;
 import java.util.*;
 
 @Component
-@RequiredArgsConstructor
 public class SnapshotPriceAnomalyDetector {
-    private static final int MINIMUM_BASELINE_DAYS = 3;
     private static final int BASELINE_QUERY_BATCH_SIZE = 5_000;
-    private static final BigDecimal LOW_PRICE_FACTOR = new BigDecimal("0.5");
-    private static final BigDecimal HIGH_PRICE_FACTOR = new BigDecimal("3.0");
+    private static final int MINIMUM_HISTORY_DAYS = 3;
     private final GameRealmJpaRepository realms;
     private final DailyPriceHistoryJpaRepository history;
+    private final BigDecimal lowPriceFactor;
+    private final BigDecimal highPriceFactor;
+
+    public SnapshotPriceAnomalyDetector(GameRealmJpaRepository realms, DailyPriceHistoryJpaRepository history,
+                                        @Value("${wowflipper.snapshot.anomalies.low-price-factor:0.5}") BigDecimal lowPriceFactor,
+                                        @Value("${wowflipper.snapshot.anomalies.high-price-factor:3.0}") BigDecimal highPriceFactor) {
+        if (lowPriceFactor.signum() <= 0 || lowPriceFactor.compareTo(BigDecimal.ONE) >= 0) {
+            throw new IllegalArgumentException("Anomaly low-price factor must be greater than zero and less than one");
+        }
+        if (highPriceFactor.compareTo(BigDecimal.ONE) <= 0) {
+            throw new IllegalArgumentException("Anomaly high-price factor must be greater than one");
+        }
+        this.realms = realms;
+        this.history = history;
+        this.lowPriceFactor = lowPriceFactor;
+        this.highPriceFactor = highPriceFactor;
+    }
 
     public Analysis analyze(SnapshotExport export) {
         LocalDate scanDay = export.completedAt().atZone(ZoneOffset.UTC).toLocalDate();
@@ -38,14 +52,10 @@ public class SnapshotPriceAnomalyDetector {
             int batchEnd = Math.min(batchStart + BASELINE_QUERY_BATCH_SIZE, itemKeys.size());
             for (PriceBaselineProjection row : history.findMedianPriceBaselines(realm.getId(),
                     itemKeys.subList(batchStart, batchEnd), scanDay.minusDays(7), scanDay)) {
-                if (row.getHistoryDays() >= MINIMUM_BASELINE_DAYS && row.getMedianPriceCopper() != null) {
-                    baselines.put(row.getItemKey(), new Baseline(row.getMedianPriceCopper()
-                            .setScale(0, RoundingMode.HALF_UP).longValueExact()));
-                }
+                Long median = row.getMedianPriceCopper() == null ? null : row.getMedianPriceCopper()
+                        .setScale(0, RoundingMode.HALF_UP).longValueExact();
+                baselines.put(row.getItemKey(), new Baseline(median, Math.toIntExact(row.getHistoryDays())));
             }
-        }
-        if (baselines.isEmpty()) {
-            return new Analysis(export, List.of(), 0, 0, 0);
         }
 
         Map<String, HistoryAnomaly> historyAnomalies = new HashMap<>();
@@ -53,7 +63,8 @@ public class SnapshotPriceAnomalyDetector {
         List<DailyPrice> excludedHistoryPoints = new ArrayList<>();
         for (DailyPrice price : export.dailyPrices()) {
             Baseline baseline = baselines.get(price.itemKey());
-            String anomalyType = baseline == null || !price.day().isBefore(scanDay)
+            String anomalyType = baseline == null || !baseline.hasEnoughHistory(MINIMUM_HISTORY_DAYS)
+                    || !price.day().isBefore(scanDay)
                     ? null : anomalyType(price.minPriceCopper(), baseline.medianPriceCopper());
             if (anomalyType == null) {
                 acceptedHistory.add(price);
@@ -77,11 +88,13 @@ public class SnapshotPriceAnomalyDetector {
         List<SnapshotItem> analyzedItems = new ArrayList<>(export.items().size());
         for (SnapshotItem item : export.items()) {
             Baseline baseline = baselines.get(item.itemKey());
-            String buyoutAnomaly = baseline == null || item.buyoutPriceCopper() == null
+            String buyoutAnomaly = baseline == null || !baseline.hasEnoughHistory(MINIMUM_HISTORY_DAYS)
+                    || item.buyoutPriceCopper() == null
                     ? null : anomalyType(item.buyoutPriceCopper(), baseline.medianPriceCopper());
-            String bidAnomaly = baseline == null || item.bidPriceCopper() == null
+            String bidAnomaly = baseline == null || !baseline.hasEnoughHistory(MINIMUM_HISTORY_DAYS)
+                    || item.bidPriceCopper() == null
                     || BigDecimal.valueOf(item.bidPriceCopper()).compareTo(
-                            BigDecimal.valueOf(baseline.medianPriceCopper()).multiply(HIGH_PRICE_FACTOR)) <= 0
+                            BigDecimal.valueOf(baseline.medianPriceCopper()).multiply(highPriceFactor)) <= 0
                     ? null : "HIGH_PRICE";
             if (buyoutAnomaly != null) anomalousBuyouts++;
             if (bidAnomaly != null) anomalousBids++;
@@ -91,6 +104,9 @@ public class SnapshotPriceAnomalyDetector {
                     bidAnomaly,
                     buyoutAnomaly != null || bidAnomaly != null || historyAnomaly != null
                             ? Objects.requireNonNull(baseline).medianPriceCopper() : null,
+                    baseline == null ? 0 : baseline.historyDays(),
+                    baseline == null || baseline.medianPriceCopper() == null ? null : threshold(baseline.medianPriceCopper(), lowPriceFactor),
+                    baseline == null || baseline.medianPriceCopper() == null ? null : threshold(baseline.medianPriceCopper(), highPriceFactor),
                     historyAnomaly == null ? null : historyAnomaly.type(),
                     historyAnomaly == null ? 0 : historyAnomaly.count(),
                     historyAnomaly == null ? null : historyAnomaly.priceCopper(),
@@ -106,9 +122,18 @@ public class SnapshotPriceAnomalyDetector {
     private String anomalyType(long priceCopper, long medianCopper) {
         BigDecimal price = BigDecimal.valueOf(priceCopper);
         BigDecimal median = BigDecimal.valueOf(medianCopper);
-        if (price.compareTo(median.multiply(LOW_PRICE_FACTOR)) < 0) return "LOW_PRICE";
-        if (price.compareTo(median.multiply(HIGH_PRICE_FACTOR)) > 0) return "HIGH_PRICE";
+        if (price.compareTo(median.multiply(lowPriceFactor)) < 0) return "LOW_PRICE";
+        if (price.compareTo(median.multiply(highPriceFactor)) > 0) return "HIGH_PRICE";
         return null;
+    }
+
+    private long threshold(long medianPriceCopper, BigDecimal factor) {
+        return BigDecimal.valueOf(medianPriceCopper).multiply(factor)
+                .setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    public int minimumHistoryDays() {
+        return MINIMUM_HISTORY_DAYS;
     }
 
     private boolean isMoreExtreme(long currentPrice, long previousPrice, String type) {
@@ -126,7 +151,10 @@ public class SnapshotPriceAnomalyDetector {
         }
     }
 
-    private record Baseline(long medianPriceCopper) {
+    private record Baseline(Long medianPriceCopper, int historyDays) {
+        private boolean hasEnoughHistory(int minimumDays) {
+            return medianPriceCopper != null && historyDays >= minimumDays;
+        }
     }
 
     private record HistoryAnomaly(String type, int count, long priceCopper, LocalDate day) {

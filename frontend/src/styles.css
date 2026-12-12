@@ -202,6 +202,15 @@ h2 { margin: 5px 0 0; color: #e9ebf1; font-size: 17px; }
 .price-anomaly-notice li a { color: #f0d195; font-weight: 600; }
 .price-anomaly-notice li span, .price-anomaly-notice li small { display: block; color: #c7a992; }
 .price-anomaly-notice li small { font-size: 9px; }
+.price-anomaly-notice__summary { min-width: 0; }
+.price-anomaly-notice__evidence { margin-top: 8px !important; color: #e4c995 !important; }
+.price-anomaly-notice__toggle { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c7a992; cursor: pointer; }
+.price-anomaly-notice__item { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid #44362f; }
+.price-anomaly-notice__item.is-reviewed { opacity: .7; }
+.price-anomaly-notice__item-heading { display: flex; justify-content: space-between; gap: 8px; }
+.price-anomaly-notice__item-heading span { color: #c7a992; }
+.price-anomaly-notice__review { justify-self: start; padding: 2px 6px; border: 1px solid #765344; border-radius: 4px; color: #f0d195; background: transparent; cursor: pointer; }
+.price-anomaly-notice__more, .price-anomaly-notice__footnote { display: block; margin-top: 8px; color: #c7a992; }
 @media (max-width: 700px) { .price-anomaly-notice { grid-template-columns: 1fr; margin: 10px 12px 0; } }
 .roi-pill { display: inline-block; padding: 4px 7px; border: 1px solid #315742; border-radius: 5px; color: #83dba9; background: #21382b; font-size: 9px; font-weight: 700; }
 .state-panel { display: flex; align-items: center; justify-content: center; gap: 11px; min-height: 180px; padding: 20px; color: #a9b1be; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); font-size: 12px; }

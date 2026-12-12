@@ -11,6 +11,9 @@ public interface SnapshotPriceAnomalyRow {
     String getPriceAnomalyType();
     Long getBuyoutPriceCopper();
     Long getAnomalyReferencePriceCopper();
+    int getAnomalyHistoryDays();
+    Long getAnomalyLowThresholdCopper();
+    Long getAnomalyHighThresholdCopper();
     String getHistoryAnomalyType();
     int getExcludedHistoryPointCount();
     Long getHistoryAnomalyPriceCopper();
