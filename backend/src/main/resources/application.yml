@@ -37,6 +37,10 @@ wowflipper:
     auction-house-cut: ${WOWFLIPPER_AH_CUT:0.05}
     minimum-roi: ${WOWFLIPPER_MINIMUM_ROI:0.10}
     stale-after: PT24H
+  snapshot:
+    anomalies:
+      low-price-factor: ${WOWFLIPPER_ANOMALY_LOW_PRICE_FACTOR:0.5}
+      high-price-factor: ${WOWFLIPPER_ANOMALY_HIGH_PRICE_FACTOR:3.0}
 
 springdoc:
   swagger-ui:

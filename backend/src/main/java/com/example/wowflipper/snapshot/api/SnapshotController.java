@@ -44,6 +44,7 @@ public class SnapshotController {
                         Map.entry("scanType", snapshot.scanType()),
                         Map.entry("stale", snapshot.completedAt().isBefore(Instant.now().minus(Duration.ofHours(24)))),
                         Map.entry("priceAnomalyCount", snapshot.priceAnomalyCount()),
+                        Map.entry("insufficientHistoryItemCount", snapshot.insufficientHistoryItemCount()),
                         Map.entry("priceAnomalies", snapshot.priceAnomalies())
                 ))
                 .orElseGet(() -> Map.of("status", "empty", "message", "No snapshot has been imported yet"));

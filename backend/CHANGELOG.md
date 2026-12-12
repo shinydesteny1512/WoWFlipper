@@ -1,5 +1,10 @@
 # Backend Change Log
 
+## 1.3.0 — Explain and configure price anomalies (2026-12-12)
+
+- Configure anomaly factors and persist the limits and evidence depth used for each scan.
+- Count items with insufficient history separately so they are not mistaken for normal-priced opportunities.
+
 ## 1.2.0 — Explain crafting market estimates (2026-12-12)
 
 - Return reagent and output availability, output Buyout, snapshot age, and recipe input capacity with crafting opportunities.

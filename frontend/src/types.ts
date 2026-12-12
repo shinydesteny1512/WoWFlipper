@@ -9,6 +9,7 @@ export interface SnapshotStatus {
   scanType?: string;
   stale?: boolean;
   priceAnomalyCount?: number;
+  insufficientHistoryItemCount?: number;
   priceAnomalies?: PriceAnomaly[];
   message?: string;
 }
@@ -22,6 +23,9 @@ export interface PriceAnomaly {
   priceAnomalyType: "LOW_PRICE" | "HIGH_PRICE" | null;
   buyoutPriceCopper: number | null;
   referencePriceCopper: number | null;
+  historyDays: number;
+  lowThresholdCopper: number | null;
+  highThresholdCopper: number | null;
   historyAnomalyType: "LOW_PRICE" | "HIGH_PRICE" | null;
   excludedHistoryPointCount: number;
   historyAnomalyPriceCopper: number | null;
