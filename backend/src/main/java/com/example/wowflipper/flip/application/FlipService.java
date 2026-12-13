@@ -1,7 +1,6 @@
 package com.example.wowflipper.flip.application;
 
 import com.example.wowflipper.flip.domain.FlipCandidate;
-import com.example.wowflipper.flip.domain.FlipCriteria;
 import com.example.wowflipper.flip.infrastructure.FlipJpaRepository;
 import com.example.wowflipper.flip.infrastructure.FlipPageRow;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,7 +46,8 @@ public class FlipService {
         long total = totals == null ? 0 : totals.getTotal();
         long totalExpectedProfitCopper = totals == null ? 0 : totals.getTotalExpectedProfitCopper();
         int totalPages = (int) ((total + size - 1) / size);
-        return new FlipPage(items, page, size, total, totalPages, totalExpectedProfitCopper, includeRisky);
+        return new FlipPage(items, page, size, total, totalPages, totalExpectedProfitCopper, includeRisky,
+                auctionHouseCut, minimumRoi);
     }
 
     private List<FlipPageRow> queryPage(int page, int size, boolean includeRisky, Instant staleBefore) {
@@ -69,11 +69,8 @@ public class FlipService {
                 row.getCurrentBidPriceCopper(), row.getMaximumPurchasePriceCopper());
     }
 
-    public FlipCriteria criteria() {
-        return new FlipCriteria(auctionHouseCut, minimumRoi, staleAfter);
-    }
-
     public record FlipPage(List<FlipCandidate> items, int page, int size, long total, int totalPages,
-                           long totalExpectedProfitCopper, boolean includeRisky) {
+                           long totalExpectedProfitCopper, boolean includeRisky,
+                           double auctionHouseCut, double minimumRoi) {
     }
 }

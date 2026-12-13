@@ -1,7 +1,9 @@
 dofile("wow-addon/WoWFlipper/ExportTransform.lua")
 dofile("wow-addon/WoWFlipper/Compatibility.lua")
+dofile("wow-addon/WoWFlipper/UIState.lua")
 local Transform = WoWFlipperExportTransform
 local Compatibility = WoWFlipperCompatibility
+local UIState = WoWFlipperUIState
 local fixture = dofile("wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua")
 
 local function equal(actual, expected, message)
@@ -28,6 +30,26 @@ local function testAuctionatorScanTransformation()
   equal(items["gr:160001:7"].availableQuantity, 2, "variant key kept separate")
   equal(items["gr:160001:7"].itemID, 160001, "variant item ID")
   equal(items["p:160003"].unitPriceCopper, 1250, "bid-only unit price")
+end
+
+local function testWindowPositionPersistence()
+  local state = {}
+  assert(UIState.SavePosition(state, 450, 270, 900, 600))
+  equal(state.position.x, 0.5, "saved horizontal position is resolution independent")
+  equal(state.position.y, 0.45, "saved vertical position is resolution independent")
+
+  local x, y = UIState.Position(state, 1800, 1200, 300, 164)
+  equal(x, 900, "restored horizontal position scales with resolution")
+  equal(y, 540, "restored vertical position scales with resolution")
+
+  state.position = { x = 1, y = 0 }
+  x, y = UIState.Position(state, 1000, 600, 300, 164)
+  equal(x, 850, "restored window stays within horizontal screen bounds")
+  equal(y, 82, "restored window stays within vertical screen bounds")
+
+  local noPositionX, noPositionY = UIState.Position({}, 1000, 600, 300, 164)
+  equal(noPositionX, nil, "missing saved position uses default placement")
+  equal(noPositionY, nil, "missing saved position uses default placement")
 end
 
 local function testSavedScanAndHistoryTransformation()
@@ -100,6 +122,7 @@ local function testAuctionatorCompatibilityCapabilities()
 end
 
 testAuctionatorScanTransformation()
+testWindowPositionPersistence()
 testSavedScanAndHistoryTransformation()
 testAuctionatorCompatibilityCapabilities()
 print("WoWFlipper exporter transformation tests passed.")

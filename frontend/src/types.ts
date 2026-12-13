@@ -134,12 +134,8 @@ export interface FlipPage {
   totalPages: number;
   totalExpectedProfitCopper: number;
   includeRisky: boolean;
-}
-
-export interface FlipCriteria {
   auctionHouseCut: number;
   minimumRoi: number;
-  staleAfter: string;
 }
 
 export interface CraftingProfession { id: number; name: string }

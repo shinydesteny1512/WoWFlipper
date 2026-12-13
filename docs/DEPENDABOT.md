@@ -1,26 +1,12 @@
 # Dependabot
 
-## Why this repository uses it
+[Dependabot](../.github/dependabot.yml) checks GitHub Actions, Maven, and frontend npm dependencies weekly. It opens pull requests but does not merge them.
 
-WoWFlipper depends on GitHub Actions, Maven libraries and plugins, and npm packages. Those dependencies receive bug fixes and security updates over time. Dependabot checks for newer compatible versions and opens pull requests, so updates are visible and can be reviewed instead of silently becoming stale.
+## Review updates
 
-## What it monitors
+1. Read the summary and linked release notes.
+2. Confirm only the intended dependency and lockfile changed.
+3. Check relevant CI results, including integration tests where applicable.
+4. Merge through the normal pull-request process after checks pass.
 
-The configuration in [`.github/dependabot.yml`](../.github/dependabot.yml) checks these ecosystems weekly:
-
-- **GitHub Actions** in the repository root, including the SHA-pinned actions used by CI.
-- **Maven** in `backend/`.
-- **npm** in `frontend/`, including the pnpm lockfile.
-
-Dependabot proposes changes; it does not merge them. Its update pull requests run the same CI checks as other pull requests. The lockfile and dependency declarations should be reviewed together, and updates should be merged only after the relevant checks pass.
-
-## Reviewing an update
-
-1. Read the pull request summary and release notes linked by Dependabot.
-2. Check that the change is limited to the intended dependency or ecosystem.
-3. Review CI results, especially backend integration tests, frontend tests/build, and add-on checks if workflow dependencies changed.
-4. Merge through the normal pull-request process once the required checks pass.
-
-For GitHub Actions, keep references pinned to full commit SHAs as required by the CI security policy. Dependabot can propose newer pinned revisions; review the target action version and its permissions before accepting the update.
-
-If an update cannot be taken yet, leave a short reason on the pull request and revisit it later. Avoid disabling an ecosystem's update schedule to silence a single problematic update.
+Keep GitHub Actions pinned to full commit SHAs; review the target version and permissions. If an update is blocked, explain why on its pull request and revisit it instead of disabling the ecosystem schedule.

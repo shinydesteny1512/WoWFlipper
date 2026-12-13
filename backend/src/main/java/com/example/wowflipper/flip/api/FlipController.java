@@ -1,7 +1,6 @@
 package com.example.wowflipper.flip.api;
 
 import com.example.wowflipper.flip.application.FlipService;
-import com.example.wowflipper.flip.domain.FlipCriteria;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,10 +20,5 @@ public class FlipController {
             @RequestParam(defaultValue = "false") boolean includeRisky
     ) {
         return flips.findFlips(page, size, includeRisky);
-    }
-
-    @GetMapping("/criteria")
-    public FlipCriteria criteria() {
-        return flips.criteria();
     }
 }
