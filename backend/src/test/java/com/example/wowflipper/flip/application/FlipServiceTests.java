@@ -62,11 +62,9 @@ class FlipServiceTests {
     @Test
     void getsTotalsFromFirstPageWhenRequestedPageIsPastEnd() {
         // given
-        FlipPageRow firstPageRow = flipRow("last-existing", 26, 19_500);
+        FlipPageRow emptyPageSummary = flipRow(null, 26, 19_500);
         when(repository.findLatestFlipPage(eq(new BigDecimal("0.95")), eq(new BigDecimal("0.1")),
-                any(Instant.class), eq(false), eq(25), eq(50L))).thenReturn(List.of());
-        when(repository.findLatestFlipPage(eq(new BigDecimal("0.95")), eq(new BigDecimal("0.1")),
-                any(Instant.class), eq(false), eq(1), eq(0L))).thenReturn(List.of(firstPageRow));
+                any(Instant.class), eq(false), eq(25), eq(50L))).thenReturn(List.of(emptyPageSummary));
 
         // when
         FlipService.FlipPage result = service.findFlips(2, 25, false);
@@ -76,6 +74,8 @@ class FlipServiceTests {
         assertEquals(26, result.total());
         assertEquals(2, result.totalPages());
         assertEquals(19_500, result.totalExpectedProfitCopper());
+        verify(repository).findLatestFlipPage(eq(new BigDecimal("0.95")), eq(new BigDecimal("0.1")),
+                any(Instant.class), eq(false), eq(25), eq(50L));
     }
 
     @Test
