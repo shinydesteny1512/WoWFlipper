@@ -2,8 +2,9 @@ WOWFLIPPER_EXPORT = WOWFLIPPER_EXPORT or nil
 WOWFLIPPER_STATE = WOWFLIPPER_STATE or { sequence = 0 }
 
 local DAY_SECONDS = 86400
-local MAX_HISTORY_DAYS = 7
 local EXPORT_BATCH_SIZE = 200
+local Compatibility = WoWFlipperCompatibility
+local Transform = WoWFlipperExportTransform
 local statusFrame
 local exportButton
 local exportInProgress = false
@@ -198,11 +199,6 @@ SlashCmdList.WOWFLIPPER = function(message)
   end
 end
 
-local function ItemIDFromLink(itemLink)
-  if type(itemLink) ~= "string" then return nil end
-  return tonumber(itemLink:match("item:(%d+)"))
-end
-
 local function ItemInfoFunction()
   if C_Item and type(C_Item.GetItemInfo) == "function" then
     return C_Item.GetItemInfo
@@ -265,8 +261,7 @@ end
 local function ItemNameWithSuffix(name, itemID, itemKey)
   if type(name) ~= "string" or type(itemKey) ~= "string" then return name end
   local keyItemID, suffixIndex = itemKey:match("^gr:(%d+):(%d+)$")
-  local suffixes = Auctionator and Auctionator.Utilities and Auctionator.Utilities.SuffixLabels
-  local suffix = suffixes and tonumber(suffixIndex) and suffixes[tonumber(suffixIndex)]
+  local suffix = tonumber(suffixIndex) and Compatibility.GetSuffixLabel(tonumber(suffixIndex))
   if tonumber(keyItemID) ~= tonumber(itemID) or type(suffix) ~= "string" or suffix == "" then
     return name
   end
@@ -314,32 +309,15 @@ local function ItemNames(itemID, itemLink, itemKey)
 end
 
 local function ToDate(dayNumber)
-  local timestamp = dayNumber * DAY_SECONDS + Auctionator.Constants.SCAN_DAY_0
+  local timestamp = dayNumber * DAY_SECONDS + (Compatibility.GetScanDayStart() or 0)
   return date("!%Y-%m-%d", timestamp)
 end
 
 local function HistoryFor(itemKey, scanDay, points)
-  local history = {}
   if points == nil then
-    if not Auctionator.Database or type(Auctionator.Database.GetPriceHistory) ~= "function" then
-      return history
-    end
-    points = Auctionator.Database:GetPriceHistory(itemKey)
+    points = Compatibility.GetPriceHistory(itemKey)
   end
-  if type(points) ~= "table" then return history end
-
-  for _, point in ipairs(points) do
-    local rawDay = type(point) == "table" and tonumber(point.rawDay) or nil
-    if rawDay and rawDay < scanDay and rawDay >= scanDay - MAX_HISTORY_DAYS then
-      table.insert(history, {
-        day = ToDate(rawDay),
-        minPriceCopper = point.minSeen,
-        maxPriceCopper = point.maxSeen,
-        availableQuantity = point.available or 0,
-      })
-    end
-  end
-  return history
+  return Transform.HistoryFor(scanDay, points, ToDate)
 end
 
 local function CurrentRealmName()
@@ -368,7 +346,7 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
 
   local outputItems = {}
   local scanTimestamp = completedAt or time()
-  local scanDay = exportDay or math.floor((scanTimestamp - Auctionator.Constants.SCAN_DAY_0) / DAY_SECONDS)
+  local scanDay = exportDay or math.floor((scanTimestamp - (Compatibility.GetScanDayStart() or 0)) / DAY_SECONDS)
   local index = 1
 
   SetStatus("Preparing export", "Preparing " .. tostring(#entries) .. " items with prices and history …", 80)
@@ -393,10 +371,8 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
     exportInProgress = false
     if exportButton then exportButton:SetEnabled(true) end
     SetStatus("Export complete", tostring(#outputItems) .. " items saved. Type /reload to save the export.", 100)
-    if Auctionator.Utilities and type(Auctionator.Utilities.Message) == "function" then
-      Auctionator.Utilities.Message(
-        "WoWFlipper: saved " .. tostring(#outputItems) .. " items. Reload or exit WoW to sync.")
-    end
+    Compatibility.Notify("WoWFlipper: saved " .. tostring(#outputItems)
+        .. " items. Reload or exit WoW to sync.")
   end
 
   local function ProcessBatch()
@@ -469,41 +445,6 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
   ProcessBatch()
 end
 
-local function MakeItem(itemID, itemLink, buyoutPriceCopper, bidPriceCopper, quantity)
-  if not itemID or quantity <= 0 then
-    return nil
-  end
-  if not buyoutPriceCopper or buyoutPriceCopper <= 0 then buyoutPriceCopper = nil end
-  if not bidPriceCopper or bidPriceCopper <= 0 then bidPriceCopper = nil end
-  if not buyoutPriceCopper and not bidPriceCopper then return nil end
-  local unitPriceCopper = math.min(buyoutPriceCopper or math.huge, bidPriceCopper or math.huge)
-  return { itemID = itemID, itemLink = itemLink, unitPriceCopper = unitPriceCopper,
-    buyoutPriceCopper = buyoutPriceCopper, bidPriceCopper = bidPriceCopper, availableQuantity = quantity }
-end
-
-local function AddPrice(items, itemKey, item)
-  if not item then return end
-  local existing = items[itemKey]
-  if not existing then
-    items[itemKey] = item
-  else
-    local previousUnitPrice = existing.unitPriceCopper
-    existing.availableQuantity = existing.availableQuantity + item.availableQuantity
-    if item.buyoutPriceCopper and (not existing.buyoutPriceCopper
-        or item.buyoutPriceCopper < existing.buyoutPriceCopper) then
-      existing.buyoutPriceCopper = item.buyoutPriceCopper
-    end
-    if item.bidPriceCopper and (not existing.bidPriceCopper or item.bidPriceCopper < existing.bidPriceCopper) then
-      existing.bidPriceCopper = item.bidPriceCopper
-    end
-    existing.unitPriceCopper = math.min(existing.buyoutPriceCopper or math.huge, existing.bidPriceCopper or math.huge)
-    if item.unitPriceCopper < previousUnitPrice then
-      existing.itemLink = item.itemLink
-      existing.itemID = item.itemID
-    end
-  end
-end
-
 local function CaptureEntries(entries, scanType, addKeys)
   if type(entries) ~= "table" then
     SetStatus("Export failed", "Auctionator did not provide scan data.", 0)
@@ -514,6 +455,7 @@ local function CaptureEntries(entries, scanType, addKeys)
   local items = {}
   local pending = 0
   local sourceLoopComplete = false
+  local keyResolutionFailure
   local totalEntries = #entries
   local processedEntries = 0
   local updateInterval = math.max(1, math.floor(totalEntries / 100))
@@ -531,34 +473,27 @@ local function CaptureEntries(entries, scanType, addKeys)
 
   local function maybeFinish()
     if sourceLoopComplete and pending == 0 then
-      BuildExport(items, scanType)
+      if keyResolutionFailure then
+        FailExport(nil, keyResolutionFailure)
+      else
+        BuildExport(items, scanType)
+      end
     end
   end
 
   for _, entry in ipairs(entries) do
-    local itemID, itemLink, buyoutPrice, bidPrice, quantity
-    local info = type(entry) == "table" and entry.replicateInfo or nil
-    itemLink = type(entry) == "table" and entry.itemLink or nil
-    if type(info) == "table" then
-      itemID = tonumber(info[17]) or ItemIDFromLink(itemLink)
-      quantity = tonumber(info[3]) or 0
-      local buyout = tonumber(info[10]) or 0
-      local bidAmount = tonumber(info[11]) or 0
-      local minBid = tonumber(info[8]) or 0
-      local minIncrement = tonumber(info[9]) or 0
-      if quantity > 0 and buyout > 0 then buyoutPrice = math.ceil(buyout / quantity) end
-      local nextBidTotal = bidAmount > 0 and (bidAmount + minIncrement) or minBid
-      if quantity > 0 and nextBidTotal > 0 and (buyout <= 0 or nextBidTotal < buyout) then
-        bidPrice = math.ceil(nextBidTotal / quantity)
-      end
-    end
-
-    local item = MakeItem(itemID, itemLink, buyoutPrice, bidPrice, quantity)
+    local item = Transform.FromAuctionatorEntry(entry)
     if item then
       pending = pending + 1
-      addKeys(entry, item, function(keys)
-        if type(keys) == "table" and keys[1] then
-          AddPrice(items, keys[1], item)
+      addKeys(entry, item, function(keys, failure)
+        local resolvedKeys = keys
+        if type(keys) == "string" then
+          resolvedKeys = { keys }
+        end
+        if failure then
+          keyResolutionFailure = keyResolutionFailure or failure
+        elseif type(resolvedKeys) == "table" and resolvedKeys[1] then
+          Transform.AddPrice(items, resolvedKeys[1], item)
         end
         pending = pending - 1
         entryProcessed()
@@ -573,13 +508,6 @@ local function CaptureEntries(entries, scanType, addKeys)
   maybeFinish()
 end
 
-local function ItemIDFromDBKey(dbKey)
-  if type(dbKey) ~= "string" then return nil end
-  local itemID = dbKey:match("^gr:(%d+)") or dbKey:match("^g:(%d+)")
-      or dbKey:match("^p:(%d+)") or dbKey:match("^(%d+)")
-  return tonumber(itemID)
-end
-
 local function PrepareSavedScanExport(records, latestScanDay)
   if not latestScanDay then
     exportInProgress = false
@@ -588,22 +516,7 @@ local function PrepareSavedScanExport(records, latestScanDay)
     return
   end
 
-  local candidates = {}
-  local historyPointsByItemKey = {}
-  for _, record in ipairs(records) do
-    local itemID = ItemIDFromDBKey(record.itemKey)
-    local quantity = tonumber(record.latest.available) or 0
-    if itemID and quantity > 0 then
-      table.insert(candidates, {
-        itemKey = record.itemKey,
-        itemID = itemID,
-        unitPriceCopper = tonumber(record.itemData.m),
-        buyoutPriceCopper = tonumber(record.itemData.m),
-        availableQuantity = quantity,
-      })
-      historyPointsByItemKey[record.itemKey] = record.history
-    end
-  end
+  local candidates, historyPointsByItemKey = Transform.PrepareSavedScanRecords(records)
 
   if #candidates == 0 then
     exportInProgress = false
@@ -638,9 +551,9 @@ local function PrepareSavedScanExport(records, latestScanDay)
 
       if index > #candidates then
         ticker:Cancel()
-        local today = math.floor((time() - Auctionator.Constants.SCAN_DAY_0) / DAY_SECONDS)
+        local today = math.floor((time() - (Compatibility.GetScanDayStart() or 0)) / DAY_SECONDS)
         local completedAt = latestScanDay >= today and time()
-            or ((latestScanDay + 1) * DAY_SECONDS + Auctionator.Constants.SCAN_DAY_0 - 1)
+            or ((latestScanDay + 1) * DAY_SECONDS + (Compatibility.GetScanDayStart() or 0) - 1)
         BuildExport(items, "saved_database", latestScanDay, completedAt, historyPointsByItemKey)
       end
     end)
@@ -655,14 +568,14 @@ ExportExistingScan = function()
     SetStatus("Export already in progress", "Wait for the current export to finish.", statusFrame.progress:GetValue())
     return
   end
-  if not Auctionator or not Auctionator.Database or not Auctionator.Database.db
-      or type(Auctionator.Database.GetPriceHistory) ~= "function" then
-    SetStatus("Auctionator database unavailable", "Check that Auctionator is loaded.", 0)
+  local auctionatorItems, databaseFailure = Compatibility.GetDatabaseItems()
+  if not auctionatorItems then
+    SetStatus("Auctionator database unavailable", databaseFailure, 0)
     return
   end
 
   local databaseItems = {}
-  for itemKey, itemData in pairs(Auctionator.Database.db) do
+  for itemKey, itemData in pairs(auctionatorItems) do
     if type(itemData) == "table" and tonumber(itemData.m) and tonumber(itemData.m) > 0 then
       table.insert(databaseItems, { itemKey = itemKey, itemData = itemData })
     end
@@ -687,7 +600,7 @@ ExportExistingScan = function()
       local last = math.min(index + batchSize - 1, #databaseItems)
       for i = index, last do
         local databaseItem = databaseItems[i]
-        local history = Auctionator.Database:GetPriceHistory(databaseItem.itemKey)
+        local history = Compatibility.GetPriceHistory(databaseItem.itemKey)
         local latest = type(history) == "table" and history[1] or nil
         local latestDay = latest and tonumber(latest.rawDay)
         if latestDay then
@@ -723,25 +636,24 @@ ExportExistingScan = function()
   end)
 end
 
-local listener = {}
-function listener.ReceiveEvent(_, eventName, scanData)
-  local fullEvents = Auctionator.FullScan and Auctionator.FullScan.Events or {}
-
-  if eventName == fullEvents.ScanStart then
+local function ReceiveScanEvent(eventKind, scanData)
+  if eventKind == "start" then
     SetStatus("Auctionator scan in progress", "Waiting for scan progress …", 0)
-  elseif eventName == fullEvents.ScanProgress then
+  elseif eventKind == "progress" then
     local progress = math.floor((tonumber(scanData) or 0) * 100)
     SetStatus("Auctionator scan in progress", tostring(progress) .. "% complete", progress)
-  elseif eventName == fullEvents.ScanFailed then
+  elseif eventKind == "failed" then
     SetStatus("Auctionator scan failed", "Start the scan again.", 0)
-  elseif eventName == fullEvents.ScanComplete then
-    if not Auctionator.Utilities or type(Auctionator.Utilities.DBKeyFromLink) ~= "function" then
-      SetStatus("Unsupported Auctionator version", "DBKeyFromLink is missing from this Auctionator version.", 0)
+  elseif eventKind == "complete" then
+    local report = Compatibility.Inspect(Auctionator)
+    if not report.canExportCompletedScans then
+      SetStatus("Unsupported Auctionator version",
+          Compatibility.DescribeMissing(report.missingScanCapabilities), 0)
       return
     end
     SetStatus("Scan complete", "Preparing export …", 100)
     CaptureEntries(scanData, "replicate", function(entry, _item, callback)
-      Auctionator.Utilities.DBKeyFromLink(entry.itemLink, callback)
+      Compatibility.ResolveItemKeys(entry.itemLink, callback)
     end)
   end
 end
@@ -752,25 +664,30 @@ frame:SetScript("OnEvent", function(self, event)
   if event ~= "PLAYER_LOGIN" then return end
   self:UnregisterEvent("PLAYER_LOGIN")
   CreateStatusFrame()
-  if not Auctionator or not Auctionator.EventBus then
-    SetStatus("Auctionator not loaded", "Enable Auctionator and WoWFlipper in the AddOns menu.", 0)
-    print("WoWFlipper Exporter: Auctionator is not available.")
+  local report = Compatibility.Inspect(Auctionator)
+  if not report.canListenForScans then
+    local failure = Compatibility.DescribeMissing(report.missingScanCapabilities)
+    SetStatus("Unsupported Auctionator version", failure, 0)
+    print("WoWFlipper Exporter: " .. failure)
     return
   end
 
-  local events = {}
-  if Auctionator.FullScan and Auctionator.FullScan.Events and Auctionator.FullScan.Events.ScanComplete then
-    table.insert(events, Auctionator.FullScan.Events.ScanStart)
-    table.insert(events, Auctionator.FullScan.Events.ScanProgress)
-    table.insert(events, Auctionator.FullScan.Events.ScanComplete)
-    table.insert(events, Auctionator.FullScan.Events.ScanFailed)
-  end
-  if #events == 0 then
-    SetStatus("Unsupported Auctionator version", "Scan events were not found.", 0)
-    print("WoWFlipper Exporter: this Auctionator build does not expose a full-scan completion event.")
+  local registered, failure = Compatibility.RegisterFullScanListener(ReceiveScanEvent, Auctionator)
+  if not registered then
+    SetStatus("Unsupported Auctionator version", failure, 0)
+    print("WoWFlipper Exporter: " .. failure)
     return
   end
-  Auctionator.EventBus:Register(listener, events)
+
+  if not report.canExportCompletedScans then
+    SetStatus("Partial Auctionator support", "Full-scan export is unavailable: "
+        .. Compatibility.DescribeMissing(report.missingScanCapabilities), 0)
+    print("WoWFlipper Exporter: full-scan item-key support is unavailable.")
+  elseif not report.canExportSavedScans then
+    SetStatus("Saved scan export unavailable", Compatibility.DescribeMissing(report.missingSavedScanCapabilities), 0)
+  else
+    SetStatus("Waiting for Auctionator scan", "Start a full scan at the auction house.", 0)
+  end
   print("WoWFlipper Exporter: listening for completed Auctionator full scans.")
 end)
 

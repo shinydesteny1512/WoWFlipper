@@ -1,5 +1,10 @@
 # Addon Change Log
 
+## 1.0.8 — Isolate API compatibility and test export transforms (2026-12-13)
+
+- Route Auctionator scan events, item-key resolution, and saved database access through a compatibility layer with explicit unsupported-capability messages.
+- Extract scan, saved-scan, and history transformations into a pure Lua module and test it with sanitized Auctionator-shaped fixtures.
+
 ## 1.0.7 — Avoid duplicate profession captures (2026-12-09)
 
 - Debounce profession UI events and skip recaptures when a profession's recipes have not changed.
