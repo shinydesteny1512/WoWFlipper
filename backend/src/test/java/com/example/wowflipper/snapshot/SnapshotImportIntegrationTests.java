@@ -76,6 +76,15 @@ class SnapshotImportIntegrationTests {
     org.junit.jupiter.api.Assertions.assertTrue(market.body().contains("Copper Ore"));
     org.junit.jupiter.api.Assertions.assertTrue(market.body().contains("Thunderfury"));
 
+    // given: a substring that occurs inside the item name
+    // when: the market search is filtered by that substring
+    HttpResponse<String> substringSearch = get("/api/items?q=opper");
+    // then: the matching item is returned and unrelated items are excluded
+    assertEquals(200, substringSearch.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(substringSearch.body().contains("\"total\":1"));
+    org.junit.jupiter.api.Assertions.assertTrue(substringSearch.body().contains("Copper Ore"));
+    org.junit.jupiter.api.Assertions.assertFalse(substringSearch.body().contains("Thunderfury"));
+
     HttpResponse<String> history = get("/api/items/2770/history");
     assertEquals(200, history.statusCode());
     org.junit.jupiter.api.Assertions.assertTrue(history.body().contains("2026-12-05"));

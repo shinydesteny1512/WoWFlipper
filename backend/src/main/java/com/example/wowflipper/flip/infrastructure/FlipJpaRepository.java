@@ -46,7 +46,7 @@ public interface FlipJpaRepository extends JpaRepository<SnapshotItemEntity, Sna
                      round((net_sell_price - current_price)::numeric / current_price::numeric, 6) as roi,
                      completed_at < cast(:staleBefore as timestamptz) as stale
               from priced
-            ), eligible as (
+            ), eligible as materialized (
               select * from evaluated
               where history_days >= 3
                 and expected_profit > 0
@@ -54,21 +54,27 @@ public interface FlipJpaRepository extends JpaRepository<SnapshotItemEntity, Sna
                 and current_price <= maximum_purchase_price
                 and not stale
                 and (cast(:includeRisky as boolean) or available_quantity >= 10)
+            ), totals as (
+              select count(*) as total, coalesce(sum(expected_profit), 0)::bigint as total_expected_profit
+              from eligible
+            ), page as (
+              select * from eligible
+              order by expected_profit desc, item_key
+              limit :limit offset :offset
             )
-            select item_key as "itemKey", item_id as "itemId", item_name as "name",
-                   class_id as "classId", class_name as "className", subclass_id as "subclassId",
-                   subclass_name as "subclassName", quality as "quality", icon_file_id as "iconFileId",
-                   available_quantity as "availableQuantity", current_price as "currentPriceCopper",
-                   eligible_buyout_price as "currentBuyoutPriceCopper",
-                   eligible_bid_price as "currentBidPriceCopper",
-                   maximum_purchase_price as "maximumPurchasePriceCopper",
-                   reference_price as "referencePriceCopper", net_sell_price as "netSellPriceCopper",
-                   expected_profit as "expectedProfitCopper", roi as "roi", history_days as "historyDays",
-                   completed_at as "scannedAt", true as "recommended", stale as "stale",
-                   count(*) over() as "total", coalesce(sum(expected_profit) over(), 0)::bigint as "totalExpectedProfitCopper"
-            from eligible
-            order by expected_profit desc, item_key
-            limit :limit offset :offset
+            select p.item_key as "itemKey", p.item_id as "itemId", p.item_name as "name",
+                   p.class_id as "classId", p.class_name as "className", p.subclass_id as "subclassId",
+                   p.subclass_name as "subclassName", p.quality as "quality", p.icon_file_id as "iconFileId",
+                   p.available_quantity as "availableQuantity", p.current_price as "currentPriceCopper",
+                   p.eligible_buyout_price as "currentBuyoutPriceCopper",
+                   p.eligible_bid_price as "currentBidPriceCopper",
+                   p.maximum_purchase_price as "maximumPurchasePriceCopper",
+                   p.reference_price as "referencePriceCopper", p.net_sell_price as "netSellPriceCopper",
+                   p.expected_profit as "expectedProfitCopper", p.roi as "roi", p.history_days as "historyDays",
+                   p.completed_at as "scannedAt", true as "recommended", p.stale as "stale",
+                   t.total as "total", t.total_expected_profit as "totalExpectedProfitCopper"
+            from totals t left join page p on true
+            order by p.expected_profit desc nulls last, p.item_key
             """, nativeQuery = true)
     List<FlipPageRow> findLatestFlipPage(
             @Param("sellPriceFactor") BigDecimal sellPriceFactor,

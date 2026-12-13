@@ -64,10 +64,12 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-007 — Optimize market search and flip queries
 
-- **Status:** Collected; not implemented
+- **Status:** Implemented
 - **Goal:** Keep browsing and flip pagination responsive as snapshots and price history grow.
 - **Scope:** Measure the existing PostgreSQL query plans. Improve substring item-name search with an appropriate index or a revised search strategy. Reduce repeated history-baseline and total calculations in flip queries; evaluate precomputed candidates or keyset pagination if measurements justify them.
-- **Feasibility checks:** Use representative full-snapshot data and `EXPLAIN ANALYZE` before adding indexes or changing pagination semantics.
+- **Implemented:** Added a PostgreSQL trigram index for substring item-name search and snapshot-leading indexes for name ordering and category filters. Added a realm/day-leading covering history index for the seven-day flip baseline. Flip candidates are materialized once per request and page totals are computed from that same set, including when the requested page is empty, so an out-of-range page no longer reruns the baseline and eligibility query. Offset pagination remains in place because no measurement justified changing its semantics.
+- **Measurements:** On the bundled snapshot (36,799 items, 153,496 history rows), `EXPLAIN (ANALYZE, BUFFERS)` for `%Copper Ore%` took 1.7 ms and used the trigram index after `ANALYZE` (46.6 ms before statistics were refreshed). For the history baseline, adding 500,000 synthetic older rows for retired items increased the old plan to 204 ms; the new realm/day index reduced it to 84–93 ms. With only the bundled four-day history, the index did not improve the baseline query, which supports the index's purpose as history grows rather than as an immediate speedup on the seed data.
+- **Feasibility checks:** Query plans were measured with the bundled full snapshot and an expanded history dataset before adding indexes. Offset pagination remains unchanged because the measurements did not justify changing its semantics.
 
 ---
 

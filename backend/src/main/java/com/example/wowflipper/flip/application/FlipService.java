@@ -39,10 +39,11 @@ public class FlipService {
 
         Instant staleBefore = Instant.now().minus(staleAfter);
         List<FlipPageRow> rows = queryPage(page, size, includeRisky, staleBefore);
-        FlipPageRow totals = rows.isEmpty() && page > 0
-                ? queryPage(0, 1, includeRisky, staleBefore).stream().findFirst().orElse(null)
-                : rows.stream().findFirst().orElse(null);
-        List<FlipCandidate> items = rows.stream().map(FlipService::toCandidate).toList();
+        FlipPageRow totals = rows.stream().findFirst().orElse(null);
+        List<FlipCandidate> items = rows.stream()
+                .filter(row -> row.getItemKey() != null)
+                .map(FlipService::toCandidate)
+                .toList();
         long total = totals == null ? 0 : totals.getTotal();
         long totalExpectedProfitCopper = totals == null ? 0 : totals.getTotalExpectedProfitCopper();
         int totalPages = (int) ((total + size - 1) / size);
