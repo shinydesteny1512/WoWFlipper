@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
@@ -33,6 +35,9 @@ class SnapshotImportIntegrationTests {
 
   @LocalServerPort
   int port;
+
+  @Autowired
+  JdbcTemplate jdbc;
 
   private final HttpClient http = HttpClient.newHttpClient();
 
@@ -101,6 +106,24 @@ class SnapshotImportIntegrationTests {
     HttpResponse<String> crafting = get("/api/crafting/flips?professionIds=164&size=25");
     assertEquals(200, crafting.statusCode());
     org.junit.jupiter.api.Assertions.assertTrue(crafting.body().contains("Sample Blade"));
+
+    // given: a second variant is stored beside the existing item in the same snapshot
+    String snapshotId = "FixtureRealm:16001:1796515200:1";
+    jdbc.update("""
+        insert into snapshot_item (snapshot_id, item_key, item_id, item_name, class_id, class_name,
+          subclass_id, subclass_name, quality, unit_price_copper, available_quantity, buyout_price_copper)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, snapshotId, "g:19019:45", 19019, "Thunderfury variant 45", 2, "Weapon",
+        7, "One-Handed Swords", 5, 980_000_000L, 2, 980_000_000L);
+
+    // when: the market is requested in grouped mode
+    HttpResponse<String> groupedMarket = get("/api/item-groups?size=20");
+    // then: pagination counts base items while the group keeps both full variant keys
+    assertEquals(200, groupedMarket.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(groupedMarket.body().contains("\"total\":6"));
+    org.junit.jupiter.api.Assertions.assertTrue(groupedMarket.body().contains("\"itemId\":19019"));
+    org.junit.jupiter.api.Assertions.assertTrue(groupedMarket.body().contains("\"itemKey\":\"g:19019:45\""));
+    org.junit.jupiter.api.Assertions.assertTrue(groupedMarket.body().contains("\"itemKey\":\"i:19019:0:0:0:0:0:0:0:0:0:0\""));
 
     Files.writeString(EXPORT_FILE, "WOWFLIPPER_EXPORT = os.execute('invalid')");
     HttpResponse<String> invalid = sync();

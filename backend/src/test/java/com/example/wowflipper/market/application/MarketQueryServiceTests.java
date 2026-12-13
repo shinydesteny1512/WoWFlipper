@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.example.wowflipper.market.infrastructure.CategoryRow;
 import com.example.wowflipper.market.infrastructure.MarketJpaRepository;
+import com.example.wowflipper.market.infrastructure.MarketGroupKey;
 import com.example.wowflipper.market.infrastructure.MarketRow;
 import com.example.wowflipper.market.infrastructure.BattleNetItemMediaResolver;
 import com.example.wowflipper.snapshot.infrastructure.persistence.DailyPriceHistoryJpaRepository;
@@ -57,6 +58,38 @@ class MarketQueryServiceTests {
     assertEquals(1, page.items().size());
     assertEquals("2770", page.items().getFirst().itemKey());
     assertEquals(1, page.total());
+  }
+
+  @Test
+  void mapsPagedItemGroupsAndPreservesVariantKeys() {
+    // given
+    MarketGroupKey groupKey = mock(MarketGroupKey.class);
+    when(groupKey.getSnapshotId()).thenReturn("snapshot-1");
+    when(groupKey.getItemId()).thenReturn(2770);
+    when(market.findLatestItemGroups(null, null, null, "name", PageRequest.of(0, 20)))
+        .thenReturn(new PageImpl<>(List.of(groupKey), PageRequest.of(0, 20), 1));
+
+    MarketRow firstVariant = marketRow();
+    when(firstVariant.getItemKey()).thenReturn("g:2770:15");
+    when(firstVariant.getUnitPriceCopper()).thenReturn(7_000L);
+    when(firstVariant.getAvailableQuantity()).thenReturn(2L);
+    MarketRow secondVariant = marketRow();
+    when(secondVariant.getItemKey()).thenReturn("g:2770:16");
+    when(secondVariant.getUnitPriceCopper()).thenReturn(8_000L);
+    when(secondVariant.getAvailableQuantity()).thenReturn(3L);
+    when(market.findItemsForGroups("snapshot-1", List.of(2770)))
+        .thenReturn(List.of(firstVariant, secondVariant));
+
+    // when
+    var page = service.itemGroups(null, null, null, "name", 0, 20);
+
+    // then
+    assertEquals(1, page.total());
+    assertEquals(1, page.groups().size());
+    assertEquals(7_000L, page.groups().getFirst().lowestPriceCopper());
+    assertEquals(5L, page.groups().getFirst().availableQuantity());
+    assertEquals(List.of("g:2770:15", "g:2770:16"),
+        page.groups().getFirst().variants().stream().map(item -> item.itemKey()).toList());
   }
 
   @Test

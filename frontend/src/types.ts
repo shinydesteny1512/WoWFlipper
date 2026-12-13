@@ -84,6 +84,27 @@ export interface ItemPage {
   total: number;
 }
 
+export interface MarketItemGroup {
+  itemId: number;
+  name: string;
+  classId: number;
+  className: string;
+  subclassId: number;
+  subclassName: string;
+  quality: number | null;
+  iconFileId?: number | null;
+  lowestPriceCopper: number;
+  availableQuantity: number;
+  variants: MarketItem[];
+}
+
+export interface ItemGroupPage {
+  groups: MarketItemGroup[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PriceHistoryPoint {
   day: string;
   minPriceCopper: number;

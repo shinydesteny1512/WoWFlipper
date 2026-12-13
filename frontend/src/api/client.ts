@@ -4,6 +4,7 @@ import type {
   CraftingProfession,
   CraftingCatalogSyncStatus,
   FlipPage,
+  ItemGroupPage,
   ItemPage,
   MarketCategory,
   MarketItem,
@@ -32,6 +33,8 @@ export const api = {
   categories: () => request<MarketCategory[]>("/api/market/categories"),
   items: (params: URLSearchParams, signal?: AbortSignal) =>
     request<ItemPage>(`/api/items?${params}`, { signal }),
+  itemGroups: (params: URLSearchParams, signal?: AbortSignal) =>
+    request<ItemGroupPage>(`/api/item-groups?${params}`, { signal }),
   item: (itemKey: string) => request<MarketItem>(`/api/items/${encodeURIComponent(itemKey)}`),
   history: (itemKey: string) =>
     request<PriceHistoryPoint[]>(`/api/items/${encodeURIComponent(itemKey)}/history`),

@@ -1,5 +1,10 @@
 # Backend Change Log
 
+## 1.4.0 — Paginate market results by item group (2026-12-13)
+
+- Add a grouped market endpoint that pages by base item ID and returns each matching item's complete variant list with its original Auctionator key.
+- Sort groups by their lowest variant price or combined available quantity while preserving individual variant data.
+
 ## 1.3.0 — Explain and configure price anomalies (2026-12-12)
 
 - Configure anomaly factors and persist the limits and evidence depth used for each scan.
