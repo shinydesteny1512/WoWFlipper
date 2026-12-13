@@ -111,6 +111,7 @@ jobs:
         run: |
           luac -p wow-addon/WoWFlipper/Compatibility.lua
           luac -p wow-addon/WoWFlipper/ExportTransform.lua
+          luac -p wow-addon/WoWFlipper/UIState.lua
           luac -p wow-addon/WoWFlipper/Exporter.lua
           luac -p wow-addon/WoWFlipper/tests/ExporterTransformTests.lua
           luac -p wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua
@@ -121,7 +122,7 @@ jobs:
       - name: Lint add-on Lua
         run: |
           mkdir -p addon-test-results
-          luacheck --codes wow-addon/WoWFlipper/Compatibility.lua wow-addon/WoWFlipper/ExportTransform.lua wow-addon/WoWFlipper/Exporter.lua wow-addon/WoWFlipper/tests/ExporterTransformTests.lua wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua > addon-test-results/luacheck.log
+          luacheck --codes wow-addon/WoWFlipper/Compatibility.lua wow-addon/WoWFlipper/ExportTransform.lua wow-addon/WoWFlipper/UIState.lua wow-addon/WoWFlipper/Exporter.lua wow-addon/WoWFlipper/tests/ExporterTransformTests.lua wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua > addon-test-results/luacheck.log
 
       - name: Save add-on lint report
         if: always()

@@ -15,9 +15,13 @@ This repository contains the WoWFlipper Spring Boot backend in `backend/`, the R
 
 The backend targets Java 21 and uses layered feature packages (`api`, `application`, `domain`, `infrastructure`). Keep database access out of controllers and keep prices in integer copper. The frontend uses strict TypeScript and shared UI components in `src/shared/ui/`; Node.js 22.22+ and pnpm 11 are required.
 
+Keep implementation work targeted: inspect the affected flow, its direct dependencies, and applicable repository instructions. Review documentation when it governs or explains the changed behavior; do not audit unrelated modules or documents unless requested or needed to resolve a dependency. Limit code-smell fixes to changed code and nearby code directly affected by the change.
+
+Run checks for the components affected by the change: backend changes require relevant unit tests and `mvn verify`; frontend changes require relevant tests and a build; add-on changes require the applicable Lua checks. Run broader suites only when changes cross component boundaries or focused checks cannot cover the behavior. Keep the final report concise: summarize the change, checks, and unresolved issues without narrating routine investigation steps.
+
 ## Code Quality
 
-Do not use deprecated classes, methods, or APIs when the vendor provides a supported alternative. If no alternative exists, the deprecated API may be used with a nearby `TODO` comment to periodically re-check for a replacement. Resolve IntelliJ inspections and code smells as part of the change when safe; suppress an inspection only when it is a justified false positive or intentional exception, with a brief explanation.
+Do not use deprecated classes, methods, or APIs when the vendor provides a supported alternative. If no alternative exists, the deprecated API may be used with a nearby `TODO` comment to periodically re-check for a replacement. Resolve relevant IntelliJ inspections and code smells in changed code and directly affected nearby code when safe; suppress an inspection only when it is a justified false positive or intentional exception, with a brief explanation.
 
 As the final quality check for each feature or bug-fix implementation, run local Qodana with `.\qodana-local.ps1`; add `-ShowReport` to open its local report server. Review all findings, fix meaningful and relevant ones, and mention unresolved relevant findings with their file/location and why they remain. Do not ignore findings solely to make the scan clean.
 

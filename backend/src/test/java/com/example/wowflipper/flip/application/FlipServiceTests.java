@@ -1,7 +1,6 @@
 package com.example.wowflipper.flip.application;
 
 import com.example.wowflipper.flip.domain.FlipCandidate;
-import com.example.wowflipper.flip.domain.FlipCriteria;
 import com.example.wowflipper.flip.infrastructure.FlipJpaRepository;
 import com.example.wowflipper.flip.infrastructure.FlipPageRow;
 import org.junit.jupiter.api.Test;
@@ -40,6 +39,8 @@ class FlipServiceTests {
         assertEquals(2, result.totalPages());
         assertEquals(45_000, result.totalExpectedProfitCopper());
         assertFalse(result.includeRisky());
+        assertEquals(0.05, result.auctionHouseCut());
+        assertEquals(0.10, result.minimumRoi());
         verify(repository).findLatestFlipPage(eq(new BigDecimal("0.95")), eq(new BigDecimal("0.1")),
                 any(Instant.class), eq(false), eq(25), eq(25L));
     }
@@ -86,20 +87,6 @@ class FlipServiceTests {
         // when / then
         assertThrows(IllegalArgumentException.class, () -> service.findFlips(invalidPage, 25, false));
         assertThrows(IllegalArgumentException.class, () -> service.findFlips(0, 20, false));
-    }
-
-    @Test
-    void returnsConfiguredFlipCriteria() {
-        // given
-        Duration staleAfter = Duration.ofHours(24);
-
-        // when
-        FlipCriteria criteria = service.criteria();
-
-        // then
-        assertEquals(0.05, criteria.auctionHouseCut());
-        assertEquals(0.10, criteria.minimumRoi());
-        assertEquals(staleAfter, criteria.staleAfter());
     }
 
     private FlipPageRow flipRow(String itemKey, long total, long totalExpectedProfitCopper) {

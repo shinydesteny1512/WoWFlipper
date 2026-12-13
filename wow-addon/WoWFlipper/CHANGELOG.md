@@ -1,5 +1,10 @@
 # Addon Change Log
 
+## 1.0.9 — Show version and remember window position (2026-12-13)
+
+- Show the add-on version in the status window header.
+- Save and restore the draggable window position across close, reopen, and game sessions.
+
 ## 1.0.8 — Isolate API compatibility and test export transforms (2026-12-13)
 
 - Route Auctionator scan events, item-key resolution, and saved database access through a compatibility layer with explicit unsupported-capability messages.

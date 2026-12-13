@@ -5,6 +5,13 @@ local DAY_SECONDS = 86400
 local EXPORT_BATCH_SIZE = 200
 local Compatibility = WoWFlipperCompatibility
 local Transform = WoWFlipperExportTransform
+local UIState = WoWFlipperUIState
+local addonMetadata = C_AddOns and C_AddOns.GetAddOnMetadata
+if type(addonMetadata) ~= "function" then
+  -- TODO: Remove the legacy metadata fallback when all supported clients expose C_AddOns.
+  addonMetadata = GetAddOnMetadata
+end
+local addonVersion = type(addonMetadata) == "function" and addonMetadata("WoWFlipper", "Version") or "unknown"
 local statusFrame
 local exportButton
 local exportInProgress = false
@@ -106,6 +113,12 @@ local function SetStatus(title, detail, progress)
   statusFrame.progress:SetValue(math.max(0, math.min(100, progress or 0)))
 end
 
+local function SaveStatusFramePosition(panel)
+  if not panel or not UIState or type(WOWFLIPPER_STATE) ~= "table" then return end
+  local centerX, centerY = panel:GetCenter()
+  UIState.SavePosition(WOWFLIPPER_STATE, centerX, centerY, UIParent:GetWidth(), UIParent:GetHeight())
+end
+
 local function FailExport(ticker, errorMessage)
   if ticker then ticker:Cancel() end
   exportInProgress = false
@@ -120,7 +133,14 @@ local function CreateStatusFrame()
 
   local panel = CreateFrame("Frame", "WoWFlipperStatusFrame", UIParent, "BackdropTemplate")
   panel:SetSize(300, 164)
-  panel:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
+  panel:SetClampedToScreen(true)
+  local savedX, savedY = UIState.Position(WOWFLIPPER_STATE,
+      UIParent:GetWidth(), UIParent:GetHeight(), panel:GetWidth(), panel:GetHeight())
+  if savedX and savedY then
+    panel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", savedX, savedY)
+  else
+    panel:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
+  end
   panel:SetFrameStrata("DIALOG")
   panel:SetBackdrop({
     bgFile = "Interface/Tooltips/UI-Tooltip-Background",
@@ -135,11 +155,19 @@ local function CreateStatusFrame()
   panel:EnableMouse(true)
   panel:RegisterForDrag("LeftButton")
   panel:SetScript("OnDragStart", panel.StartMoving)
-  panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+  panel:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    SaveStatusFramePosition(self)
+  end)
+  panel:SetScript("OnHide", SaveStatusFramePosition)
 
   panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   panel.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -12)
   panel.title:SetText("WoWFlipper")
+
+  panel.version = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  panel.version:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -32, -15)
+  panel.version:SetText("v" .. tostring(addonVersion))
 
   local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -3, -3)
