@@ -102,9 +102,10 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-011 — Group identical items while preserving variants
 
-- **Status:** Collected; not implemented
+- **Status:** Implemented
 - **Goal:** Reduce duplicate-looking rows in the market without losing Auctionator variant pricing.
 - **Scope:** Offer a grouped view by base item ID with expandable variant rows, each retaining its full Auctionator item key, price, and quantity. Keep variant-level item details and history available.
+- **Implemented:** Added a paginated market endpoint that groups by base item ID, with each group retaining all variants from the same snapshot. The market defaults to grouped results with expandable variant rows; users can switch to individual variant browsing. Each variant keeps its full Auctionator key and links to its own price history. Group sorting uses the lowest variant price or combined available quantity.
 - **Feasibility checks:** Do not merge equipment variants when their item level, stats, or other Auctionator key data can change value.
 
 ---
@@ -129,9 +130,10 @@ This file is a backlog of ideas only. Nothing here is approved work or implement
 
 ## IDEA-014 — Isolate Auctionator and WoW API compatibility
 
-- **Status:** Collected; not implemented
+- **Status:** Implemented
 - **Goal:** Make add-on failures easier to diagnose when Auctionator or WoW client APIs change.
 - **Scope:** Isolate Auctionator event and database-key calls behind a small compatibility layer, report unsupported capabilities clearly, and test pure export transformations against representative captured fixtures.
+- **Implemented:** Added an Auctionator compatibility layer for full-scan events, item-key resolution, and saved-scan access. Unsupported capabilities now produce clear status messages, and exports fail rather than silently omit records when item-key resolution fails. Extracted pure export transformations and added synthetic, account-free fixtures with automated Lua tests. CI checks Lua 5.1 syntax, transformation tests, and Luacheck.
 - **Feasibility checks:** Keep fixtures free of account-specific data and avoid depending on live game APIs in automated tests.
 
 ---

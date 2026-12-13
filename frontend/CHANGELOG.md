@@ -1,5 +1,10 @@
 # Frontend Change Log
 
+## 1.4.0 — Group identical market items (2026-12-13)
+
+- Browse market results grouped by base item ID, with expandable rows showing each variant's full Auctionator key, price, quantity, and detail/history link.
+- Keep individual variant browsing available and paginate grouped results by base item.
+
 ## 1.3.0 — Explain and review price anomaly alerts (2026-12-12)
 
 - Show observed prices, median references, configured threshold limits, and history depth for each alert.
