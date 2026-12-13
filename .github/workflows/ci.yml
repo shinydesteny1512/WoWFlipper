@@ -108,12 +108,20 @@ jobs:
         run: luarocks install luacheck 1.2.0
 
       - name: Check Lua 5.1 syntax
-        run: luac -p wow-addon/WoWFlipper/Exporter.lua
+        run: |
+          luac -p wow-addon/WoWFlipper/Compatibility.lua
+          luac -p wow-addon/WoWFlipper/ExportTransform.lua
+          luac -p wow-addon/WoWFlipper/Exporter.lua
+          luac -p wow-addon/WoWFlipper/tests/ExporterTransformTests.lua
+          luac -p wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua
+
+      - name: Test pure export transformations
+        run: lua wow-addon/WoWFlipper/tests/ExporterTransformTests.lua
 
       - name: Lint add-on Lua
         run: |
           mkdir -p addon-test-results
-          luacheck --codes wow-addon/WoWFlipper/Exporter.lua > addon-test-results/luacheck.log
+          luacheck --codes wow-addon/WoWFlipper/Compatibility.lua wow-addon/WoWFlipper/ExportTransform.lua wow-addon/WoWFlipper/Exporter.lua wow-addon/WoWFlipper/tests/ExporterTransformTests.lua wow-addon/WoWFlipper/tests/fixtures/AuctionatorScanFixture.lua > addon-test-results/luacheck.log
 
       - name: Save add-on lint report
         if: always()

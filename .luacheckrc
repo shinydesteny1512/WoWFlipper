@@ -5,6 +5,8 @@ globals = {
   "SLASH_WOWFLIPPER2",
   "WOWFLIPPER_EXPORT",
   "WOWFLIPPER_STATE",
+  "WoWFlipperCompatibility",
+  "WoWFlipperExportTransform",
   "SlashCmdList",
 }
 
