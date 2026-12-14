@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { Fragment, useState } from "react";
 import type { MarketItem, MarketItemGroup } from "../../types";
-import { displayClassName, displaySubclassName } from "../../features/market/categoryLabels";
+import { displayClassName, displaySubclassName } from "./categoryLabels";
 import { ItemIcon } from "./ItemIcon";
 import { ItemName } from "./ItemName";
 import { Price } from "./Price";

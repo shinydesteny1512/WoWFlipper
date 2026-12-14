@@ -10,7 +10,9 @@ Open a pull request to merge the branch into `master`. Describe the user-visible
 
 ## Commit messages
 
-The repository history does not establish a strict commit-message format. Use a short imperative summary that explains the change, such as `Add crafting profession filters` or `Fix snapshot import validation`. Keep unrelated edits in separate commits when practical.
+Prefix commit subjects for idea work with `Idea-NNN:` followed by a concise imperative summary, for example `Idea-012: Split frontend routes into feature modules`. For other changes, use a short imperative summary. Keep unrelated edits in separate commits when practical.
+
+Create local commits after the relevant checks pass and the final diff is reviewed. Before pushing a branch, show the user the exact commit subject and ask for explicit permission. Push only after that permission is granted, and never push directly to `master`.
 
 ## Checks before merging
 
