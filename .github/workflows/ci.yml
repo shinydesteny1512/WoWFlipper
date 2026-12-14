@@ -9,14 +9,103 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select verification jobs
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.detect.outputs.backend }}
+      frontend: ${{ steps.detect.outputs.frontend }}
+      addon: ${{ steps.detect.outputs.addon }}
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - name: Detect affected components
+        id: detect
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          backend=false
+          frontend=false
+          addon=false
+          docs_only=false
+
+          if [[ -z "$PR_NUMBER" ]]; then
+            backend=true
+            frontend=true
+            addon=true
+          else
+            page=1
+            while true; do
+              response=$(curl --fail --silent --show-error \
+                --header "Authorization: Bearer ${GH_TOKEN}" \
+                --header "Accept: application/vnd.github+json" \
+                "${GITHUB_API_URL}/repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100&page=${page}")
+              count=$(jq -r 'length' <<< "$response")
+              [[ "$count" -gt 0 ]] || break
+
+              while IFS= read -r path; do
+                case "$path" in
+                  .github/*|qodana.yaml)
+                    backend=true
+                    frontend=true
+                    addon=true
+                    ;;
+                  docs/*|README.md|CHANGELOG.md|IDEAS.md|archive_idea.md|AGENTS.md|backend/CHANGELOG.md|backend/HELP.md|frontend/CHANGELOG.md|wow-addon/WoWFlipper/CHANGELOG.md)
+                    ;;
+                  backend/*|compose.yaml|db-branch.ps1|run-local.ps1)
+                    backend=true
+                    ;;
+                  frontend/*)
+                    frontend=true
+                    ;;
+                  wow-addon/*|sync-addon.ps1)
+                    addon=true
+                    ;;
+                  *)
+                    backend=true
+                    frontend=true
+                    addon=true
+                    ;;
+                esac
+              done < <(jq -r '.[] | .filename, (.previous_filename // empty)' <<< "$response")
+
+              [[ "$count" -lt 100 ]] && break
+              if [[ "$page" -ge 30 ]]; then
+                backend=true
+                frontend=true
+                addon=true
+                break
+              fi
+              page=$((page + 1))
+            done
+
+            if [[ "$backend" == false && "$frontend" == false && "$addon" == false ]]; then
+              docs_only=true
+            fi
+          fi
+
+          {
+            echo "backend=$backend"
+            echo "frontend=$frontend"
+            echo "addon=$addon"
+            echo "docs_only=$docs_only"
+          } >> "$GITHUB_OUTPUT"
+
   backend:
     name: Backend verification
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -49,6 +138,8 @@ jobs:
 
   frontend:
     name: Frontend verification
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,6 +180,8 @@ jobs:
 
   addon:
     name: Add-on syntax and lint
+    needs: changes
+    if: needs.changes.outputs.addon == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -133,21 +226,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  documentation:
+    name: Documentation diff check
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Check documentation whitespace
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "${BASE_SHA}...HEAD"
+
   required-checks:
     name: Required CI checks
     if: always()
     needs:
+      - changes
       - backend
       - frontend
       - addon
+      - documentation
     runs-on: ubuntu-latest
     steps:
-      - name: Require every CI job to pass
+      - name: Require every applicable job to pass
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_REQUIRED: ${{ needs.changes.outputs.backend }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_REQUIRED: ${{ needs.changes.outputs.frontend }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          ADDON_REQUIRED: ${{ needs.changes.outputs.addon }}
           ADDON_RESULT: ${{ needs.addon.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          DOCUMENTATION_RESULT: ${{ needs.documentation.result }}
         run: |
-          test "$BACKEND_RESULT" = success
-          test "$FRONTEND_RESULT" = success
-          test "$ADDON_RESULT" = success
+          set -euo pipefail
+          test "$CHANGES_RESULT" = success
+          if [[ "$BACKEND_REQUIRED" == true ]]; then test "$BACKEND_RESULT" = success; fi
+          if [[ "$FRONTEND_REQUIRED" == true ]]; then test "$FRONTEND_RESULT" = success; fi
+          if [[ "$ADDON_REQUIRED" == true ]]; then test "$ADDON_RESULT" = success; fi
+          if [[ "$DOCS_ONLY" == true ]]; then test "$DOCUMENTATION_RESULT" = success; fi
