@@ -8,16 +8,24 @@ This repository contains the WoWFlipper Spring Boot backend in `backend/`, the R
 
 - Start PostgreSQL: `docker compose up -d postgres`.
 - Run the backend from the repository root: `.\run-local.ps1` (or `backend\mvnw.cmd -f backend\pom.xml spring-boot:run`).
-- Run backend tests and enforce the JaCoCo coverage gate: `backend\mvnw.cmd -f backend\pom.xml verify` (minimum 80% line coverage; report at `backend/target/site/jacoco/index.html`).
 - Run the frontend: `cd frontend; pnpm install; pnpm dev`.
-- Check the frontend: `pnpm test` and `pnpm build` from `frontend/`.
 - Sync addon changes to the installed game: `./sync-addon.ps1` (uses `WOW_INSTALL_PATH`; override one run with `-WowInstallPath`).
 
 The backend targets Java 21 and uses layered feature packages (`api`, `application`, `domain`, `infrastructure`). Keep database access out of controllers and keep prices in integer copper. The frontend uses strict TypeScript and shared UI components in `src/shared/ui/`; Node.js 22.22+ and pnpm 11 are required.
 
-Keep implementation work targeted: inspect the affected flow, its direct dependencies, and applicable repository instructions. Review documentation when it governs or explains the changed behavior; do not audit unrelated modules or documents unless requested or needed to resolve a dependency. Limit code-smell fixes to changed code and nearby code directly affected by the change.
+Keep implementation work targeted: inspect the affected flow, its direct dependencies, and applicable instructions. Review governing documentation; skip unrelated modules and documents. Limit code-smell fixes to changed code and nearby code directly affected by the change. Keep the final report concise: summarize the change, checks, and unresolved issues.
 
-Run checks for the components affected by the change: backend changes require relevant unit tests and `mvn verify`; frontend changes require relevant tests and a build; add-on changes require the applicable Lua checks. Run broader suites only when changes cross component boundaries or focused checks cannot cover the behavior. Keep the final report concise: summarize the change, checks, and unresolved issues without narrating routine investigation steps.
+### Check matrix
+
+| Change | Required checks |
+| --- | --- |
+| Documentation only | `git diff --check`; skip application tests and Qodana unless code also changed. |
+| Backend | Relevant unit tests and `backend\mvnw.cmd -f backend\pom.xml verify` (includes integration tests and the 80% coverage gate). |
+| Frontend | Relevant tests with `pnpm test` and `pnpm build` from `frontend/`. |
+| Add-on | Lua 5.1 syntax checks, exporter transformation tests, and Luacheck. |
+| Cross-component | Combine the checks for each affected component. |
+
+Code changes are not verified by compilation or a build alone; the listed tests must pass. If a required check cannot run or fails, report the change as unverified. Beyond the matrix, run additional suites only when changes cross component boundaries or focused checks cannot cover the behavior.
 
 ## Code Quality
 
@@ -27,7 +35,7 @@ As the final quality check for each feature or bug-fix implementation, run local
 
 ## Backend Unit Tests
 
-Every code change must be confirmed by successfully executed, relevant unit tests before it is considered complete. Compilation, test compilation, or a frontend build alone does not count as passing unit tests. If the relevant tests cannot be run or do not pass, clearly report the change as unverified. Structure backend unit tests with `// given`, `// when`, and `// then` comment blocks so setup, execution, and assertions are easy to distinguish. Test business behavior directly; avoid adding logic to tests. If test logic is unavoidable, keep it minimal and explain the exception. Do not change business code just to make a test pass; change it only to fix a defect revealed by a failing test or to make a justified business improvement. Maintain at least 80% line coverage with meaningful tests that verify behavior, not tests written solely to raise coverage.
+Structure backend unit tests with `// given`, `// when`, and `// then` comment blocks. Test business behavior directly; avoid logic in tests, and keep unavoidable test logic minimal. Do not change business code just to make a test pass; change it only to fix a defect or make a justified improvement. Maintain at least 80% meaningful line coverage; do not add tests solely to raise coverage.
 
 ## Dependency Version Management
 
@@ -43,8 +51,14 @@ Use a branch-specific PostgreSQL Compose project and volume when testing Flyway 
 
 ## Version Control
 
-Never push to an online repository. Local commits are also prohibited for now; leave changes uncommitted in the workspace.
+Create local commits only after the relevant checks pass and the final diff is reviewed. Before pushing any branch, show the user the exact commit subject and ask for explicit permission to push. Do not push until that permission is granted. Never push directly to `master`.
 
 Before implementing an idea listed in `IDEAS.md`, create and switch to a local branch named `feature/IDEA-<number>` (for example, `feature/IDEA-006`). If that branch already exists, resume it. Do not start the idea implementation on `master`.
 
+Prefix commit subjects for idea work with `Idea-NNN:` followed by a concise imperative summary (for example, `Idea-012: Split frontend routes into feature modules`).
+
+Assign every new idea or task added to the backlog the next sequential `IDEA-NNN` ID. Check both `IDEAS.md` and `archive_idea.md` before assigning; never reuse an ID. Keep the `Next idea ID` marker at the top of `IDEAS.md` accurate, and advance it whenever a new entry is added. Archived entries retain their original IDs.
+
 Keep separate changelogs for the backend, frontend, and add-on. When a change represents a new release for a component, record the version bump and a concise summary in that component's changelog, and update its version metadata. Component versions may advance independently.
+
+Keep `IDEAS.md` limited to ideas that are not yet implemented. After an idea's implementation has been pushed, move its complete entry, including scope and implementation notes, to `archive_idea.md`. Do not archive an idea before its implementation is pushed.
