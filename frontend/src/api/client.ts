@@ -3,6 +3,7 @@ import type {
   CraftingProfession,
   CraftingCatalogSyncStatus,
   FlipPage,
+  LowBuyoutOpportunityPage,
   ItemGroupPage,
   ItemPage,
   MarketCategory,
@@ -38,6 +39,9 @@ export const api = {
   history: (itemKey: string) =>
     request<PriceHistoryPoint[]>(`/api/items/${encodeURIComponent(itemKey)}/history`),
   flips: (params = new URLSearchParams()) => request<FlipPage>(`/api/flips?${params}`),
+  lowBuyoutOpportunities: (page: number) => request<LowBuyoutOpportunityPage>(
+    `/api/market/low-buyout-opportunities?page=${page}`,
+  ),
   craftingProfessions: () => request<CraftingProfession[]>("/api/crafting/professions"),
   craftingFlips: (params: URLSearchParams) => request<CraftingPageData>(`/api/crafting/flips?${params}`),
   syncCraftingCatalog: (professionIds: number[]) => request<CraftingCatalogSyncStatus>(

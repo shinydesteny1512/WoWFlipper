@@ -57,8 +57,10 @@ Before implementing an idea listed in `IDEAS.md`, create and switch to a local b
 
 Prefix commit subjects for idea work with `Idea-NNN:` followed by a concise imperative summary (for example, `Idea-012: Split frontend routes into feature modules`).
 
+At the end of every implementation, include the exact proposed commit subject in the final response alongside the implementation summary, even when the changes have not been committed yet. For idea work, use the `Idea-NNN: ...` format.
+
 Assign every new idea or task added to the backlog the next sequential `IDEA-NNN` ID. Check both `IDEAS.md` and `archive_idea.md` before assigning; never reuse an ID. Keep the `Next idea ID` marker at the top of `IDEAS.md` accurate, and advance it whenever a new entry is added. Archived entries retain their original IDs.
 
 Keep separate changelogs for the backend, frontend, and add-on. When a change represents a new release for a component, record the version bump and a concise summary in that component's changelog, and update its version metadata. Component versions may advance independently.
 
-Keep `IDEAS.md` limited to ideas that are not yet implemented. After an idea's implementation has been pushed, move its complete entry, including scope and implementation notes, to `archive_idea.md`. Do not archive an idea before its implementation is pushed.
+Keep `IDEAS.md` limited to ideas that are not yet implemented. Once an idea's implementation is complete on its feature branch, move its complete entry, including scope and implementation notes, to `archive_idea.md` before the final commit. Mark it `Implemented` so the archive and feature become live together when pushed. Do not wait until after the push to archive it.

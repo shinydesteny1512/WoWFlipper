@@ -32,6 +32,30 @@ export interface PriceAnomaly {
   historyAnomalyDay: string | null;
 }
 
+export interface LowBuyoutOpportunity {
+  itemKey: string;
+  itemId: number;
+  name: string;
+  quality: number | null;
+  iconFileId: number | null;
+  availableQuantity: number;
+  buyoutPriceCopper: number;
+  referencePriceCopper: number;
+  discountRatio: number;
+  historyDays: number;
+  netSellPriceCopper: number;
+  expectedProfitCopper: number;
+  roi: number;
+}
+
+export interface LowBuyoutOpportunityPage {
+  items: LowBuyoutOpportunity[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface SyncResult {
   status: "imported" | "unchanged";
   snapshotId: string;
