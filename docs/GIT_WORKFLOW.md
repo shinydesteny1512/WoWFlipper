@@ -26,7 +26,9 @@ pnpm.cmd test
 pnpm.cmd build
 ```
 
-The GitHub Actions workflow also checks the add-on's Lua 5.1 syntax and Luacheck rules. On pull requests it runs backend verification (including PostgreSQL integration and the 80% line-coverage gate), frontend tests and build, and add-on checks. The `Required CI checks` job passes only when all three component jobs pass.
+The GitHub Actions workflow selects backend, frontend, and add-on checks from the files changed in a pull request. Documentation-only pull requests run a whitespace check. Pushes to `master` and manual CI runs execute all three component jobs. Backend verification includes PostgreSQL integration tests and the 80% line-coverage gate; frontend checks run tests and a build; add-on checks cover Lua 5.1 syntax, transformation tests, and Luacheck. The always-present `Required CI checks` job passes only when every applicable job passes.
+
+Qodana runs once for relevant Java changes in a pull request using changed-file analysis, and performs a full scan on relevant pushes to `master` or when started manually. New commits cancel outdated scans for the same pull request or branch.
 
 Merge only after review is complete and required checks are green. The intended GitHub ruleset for `master` requires pull requests and the `Required CI checks` status; repository administrators must configure that ruleset in GitHub because it cannot be defined in this repository. Do not push directly to `master`.
 
