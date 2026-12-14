@@ -1,5 +1,10 @@
 # Backend Change Log
 
+## 1.5.0 — List actionable low-buyout anomalies (2026-12-14)
+
+- Add a paginated endpoint for current low-buyout anomalies, ranked by estimated after-fee unit profit and ROI.
+- Return available quantity and price-history depth without treating total listed supply as quantity available at the displayed lowest price.
+
 ## 1.4.0 — Paginate market results by item group (2026-12-13)
 
 - Add a grouped market endpoint that pages by base item ID and returns each matching item's complete variant list with its original Auctionator key.

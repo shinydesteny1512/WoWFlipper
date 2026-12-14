@@ -44,33 +44,12 @@ This file lists collected ideas that are not yet implemented. Completed ideas ar
 
 ---
 
-## IDEA-012 — Split frontend routes into feature modules
-
-- **Status:** Implemented locally; pending push
-- **Goal:** Make frontend pages easier to change and review independently.
-- **Scope:** Move route-specific loaders, components, and page behavior out of the central router into dashboard, market, item, flip, and crafting feature modules. Keep shared API and UI components reusable.
-- **Implemented:** Reduced `router.tsx` to route registration. Moved each route's loader and page into its feature module, moved shell/error/loading components into `app/`, and relocated category labels and the shared flip table to reusable modules. URL filters, pagination, route error boundaries, and navigation remain unchanged.
-- **Feasibility checks:** Preserve URL-driven filters and pagination, route error boundaries, and current navigation behavior during the refactor.
-
----
-
 ## IDEA-013 — Add frontend route and synchronization tests
 
 - **Status:** Collected; not implemented
 - **Goal:** Cover important user flows, not only isolated shared components and helpers.
 - **Scope:** Test route loading, API failures, snapshot synchronization and progress polling, market filters, and flip/crafting pagination using mocked API responses.
 - **Feasibility checks:** Keep tests focused on observable behavior and avoid reproducing business logic inside test code.
-
----
-
-## IDEA-015 — Highlight actionable unusual low prices on Overview
-
-- **Status:** Collected; not implemented
-- **Goal:** Make unusually cheap listings easy to spot and compare from the Overview dashboard.
-- **Scope:** Add a prominent, readable dashboard section for current buyouts flagged as unusually low. Show the item, current buyout, seven-day reference median, relative discount, available quantity, and history depth in a scannable layout consistent with flip opportunities. Estimate potential net resale profit per unit and ROI using the existing auction-house fee and rounding rules, clearly marked as estimates based on historical prices. Link each item to its detail page and provide access to the full result set.
-- **Business rules:** Include only current low-buyout anomalies that could represent a purchase below the normal market price. Exclude high buyouts, high bids, and historical-only outliers from this buying view. Label these as suspicious prices to review, not confirmed flips: acknowledging an anomaly does not change its exclusion from normal flip calculations.
-- **Technical notes:** The current global notice is shown on every route, uses very small text and a short scroll area, and mixes buyout, bid, and historical anomalies. The snapshot API returns only 20 mixed anomaly rows, ordered by item name, while its count includes all anomaly types. Snapshot quantity is already stored, but anomaly responses do not expose it. Provide a focused, appropriately ranked and paginated low-buyout result set so useful cheap listings are not hidden behind unrelated high-price or historical anomalies. Rank for practical value using after-fee unit margin/ROI and show quantity as context; do not imply all available units can be bought at the lowest price.
-- **Feasibility checks:** Preserve the existing history minimum and anomaly filtering rules. Make the comparison and history evidence legible, and avoid presenting anomalous prices as guaranteed profit. Decide whether the compact global notice remains as a summary after the dashboard view is added.
 
 ---
 
@@ -104,15 +83,3 @@ This file lists collected ideas that are not yet implemented. Completed ideas ar
 - **Business rules:** Apply existing stale-data, anomaly, history, and ROI rules. Base committed budget recommendations on buyouts; bids are uncertain and should not be treated as guaranteed purchases. Present projected profit as an estimate, not guaranteed income.
 - **Technical notes:** Prices and calculations use integer copper internally; accept/display gold without floating-point rounding errors. The add-on receives individual Auctionator entries on a completed full scan, including stack quantity and total buyout/next-bid amounts, but currently converts them to per-unit prices and aggregates them by item key. Preserve the individual price levels or auction lots in the export and database so the planner can budget against actual lot costs and quantities. The saved-database fallback exposes only an aggregate current price and quantity, so it cannot produce an equally precise budget plan.
 - **Feasibility checks:** Use listing-level data from a completed full scan for budget plans; clearly indicate when only aggregate saved-scan data is available. Decide how to handle budget changes, no affordable candidates, and ties between plans. Keep the entered budget local to this single-user installation unless cross-browser persistence becomes a requirement.
-
----
-
-## IDEA-019 — Make CI feedback faster without weakening checks
-
-- **Status:** Implemented locally; pending push
-- **Goal:** Reduce duplicate and irrelevant GitHub Actions work while retaining the checks needed to safely merge code.
-- **Scope:** Run Qodana once per pull-request revision instead of on both feature-branch pushes and pull-request events. Use changed-file analysis for pull requests, while retaining full scans on `master` and manual runs. Detect changed components and skip unaffected backend, frontend, or add-on jobs; use a lightweight documentation check for docs-only changes. Keep an always-present aggregate required-check job that passes only when every applicable job succeeds.
-- **Implemented:** Qodana now runs on Java-changing pull requests, `master` pushes, and manual dispatches, with PR mode enabled and outdated same-branch runs canceled. CI classifies PR changes through the GitHub API, runs only affected component jobs, checks whitespace for docs-only changes, and keeps the required aggregate status successful only when every selected job passes. Non-PR runs continue to execute every component check.
-- **Quality rules:** Preserve backend integration tests and the JaCoCo coverage gate, frontend tests and build, and add-on syntax/tests/lint whenever their component changes. Changes to CI configuration or shared build configuration must still trigger the relevant full checks.
-- **Technical notes:** Qodana is currently triggered by `pull_request` and `push` to `feature/*`; the same Idea-012 commit ran both scans, taking 3:15 and 3:02. Pull-request Qodana sets `pr-mode: false`, so it scans beyond changed files. The docs-only Idea-018 PR still ran every CI component and took 1:03 (backend 54 s, frontend 29 s, add-on 12 s). CI already runs its component jobs in parallel and caches Maven/pnpm dependencies, so splitting the frontend job further is unlikely to shorten the current critical path.
-- **Feasibility checks:** Do not use workflow-level path filters that leave a required status pending. Implement component selection inside the workflow and account for intentionally skipped jobs in the aggregate check. Skip Qodana for docs-only changes to avoid empty-diff analysis failures; retain a manual full-scan option. Measure before introducing more caching or parallelism.

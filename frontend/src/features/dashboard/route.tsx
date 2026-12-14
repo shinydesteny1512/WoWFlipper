@@ -1,15 +1,27 @@
-import { Link, useLoaderData, useRouteLoaderData } from "react-router";
+import { Link, useLoaderData, useRouteLoaderData, useSearchParams } from "react-router";
 import { api } from "../../api/client";
-import type { FlipPage, SnapshotStatus } from "../../types";
+import type { FlipPage, LowBuyoutOpportunityPage, SnapshotStatus } from "../../types";
 import { FlipTable } from "../flips/FlipTable";
 import { formatDate, formatMoney, formatRoi } from "../../shared/ui/format";
-export async function dashboardLoader() {
-  return { flips: await api.flips() };
+import { LowBuyoutOpportunities } from "./LowBuyoutOpportunities";
+
+export async function dashboardLoader({ request }: { request: Request }) {
+  const requestedPage = Number(new URL(request.url).searchParams.get("lowPage"));
+  const lowPage = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0;
+  const [flips, lowBuyoutOpportunities] = await Promise.all([
+    api.flips(),
+    api.lowBuyoutOpportunities(lowPage),
+  ]);
+  return { flips, lowBuyoutOpportunities };
 }
 
 export function DashboardPage() {
   const { snapshot } = useRouteLoaderData("root") as { snapshot: SnapshotStatus };
-  const { flips } = useLoaderData() as { flips: FlipPage };
+  const { flips, lowBuyoutOpportunities } = useLoaderData() as {
+    flips: FlipPage;
+    lowBuyoutOpportunities: LowBuyoutOpportunityPage;
+  };
+  const [, setSearchParams] = useSearchParams();
   const totalProfit = flips.totalExpectedProfitCopper;
   return <>
     <section className="page-heading"><div><div className="eyebrow">YOUR REALM MARKET</div><h1>Overview</h1><p>Prices and opportunities from your latest completed auction house scan.</p></div><Link to="/market" className="button button--quiet">Browse market <span>→</span></Link></section>
@@ -19,6 +31,12 @@ export function DashboardPage() {
         <MetricCard label="Flip opportunities" value={flips.total.toLocaleString("en-US")} detail={`${formatRoi(flips.minimumRoi)} minimum ROI after fees`} icon="↗" tone="green"/>
         <MetricCard label="Expected profit" value={formatMoney(totalProfit)} detail="Combined potential profit per item" icon="◈" tone="gold"/>
       </section>
+      <LowBuyoutOpportunities opportunities={lowBuyoutOpportunities} stale={snapshot.stale ?? false}
+        onPageChange={(page) => setSearchParams((current) => {
+          const next = new URLSearchParams(current);
+          next.set("lowPage", String(page));
+          return next;
+        })}/>
       <section className="content-card"><div className="section-heading"><div><div className="eyebrow">RECENTLY SCANNED</div><h2>Top flip opportunities</h2></div><Link to="/flips" className="text-link">All opportunities <span>→</span></Link></div>
         {flips.items.length ? <FlipTable flips={flips.items.slice(0, 8)} minimumRoi={flips.minimumRoi}/> : <div className="empty-state">No matching opportunities yet. Check that your snapshot includes at least three previous trading days.</div>}
       </section>

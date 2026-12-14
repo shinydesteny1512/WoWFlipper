@@ -1,5 +1,10 @@
 # Frontend Change Log
 
+## 1.5.0 — Highlight unusual low prices on Overview (2026-12-14)
+
+- Add a readable, paginated Overview section for current low-buyout anomalies with median discount, estimated net profit per unit, ROI, quantity, and history depth.
+- Clarify that these are suspicious prices to review and that total listed quantity may not be available at the lowest displayed price.
+
 ## 1.4.0 — Group identical market items (2026-12-13)
 
 - Browse market results grouped by base item ID, with expandable rows showing each variant's full Auctionator key, price, quantity, and detail/history link.

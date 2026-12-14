@@ -1,6 +1,6 @@
 # WoWFlipper Implemented Ideas Archive
 
-Completed ideas are moved here after their implementation has been pushed. Entries retain their original scope and implementation notes.
+Ideas are moved here on their feature branch once implementation is complete and before the final commit, so the archive change ships with the implementation. Entries retain their original scope and implementation notes.
 
 ---
 
@@ -72,6 +72,16 @@ Completed ideas are moved here after their implementation has been pushed. Entri
 
 ---
 
+## IDEA-012 — Split frontend routes into feature modules
+
+- **Status:** Implemented
+- **Goal:** Make frontend pages easier to change and review independently.
+- **Scope:** Move route-specific loaders, components, and page behavior out of the central router into dashboard, market, item, flip, and crafting feature modules. Keep shared API and UI components reusable.
+- **Implemented:** Reduced `router.tsx` to route registration. Moved each route's loader and page into its feature module, moved shell/error/loading components into `app/`, and relocated category labels and the shared flip table to reusable modules. URL filters, pagination, route error boundaries, and navigation remain unchanged. Merged in PR #15.
+- **Feasibility checks:** Preserve URL-driven filters and pagination, route error boundaries, and current navigation behavior during the refactor.
+
+---
+
 ## IDEA-014 — Isolate Auctionator and WoW API compatibility
 
 - **Status:** Implemented
@@ -79,3 +89,27 @@ Completed ideas are moved here after their implementation has been pushed. Entri
 - **Scope:** Isolate Auctionator event and database-key calls behind a small compatibility layer, report unsupported capabilities clearly, and test pure export transformations against representative captured fixtures.
 - **Implemented:** Added an Auctionator compatibility layer for full-scan events, item-key resolution, and saved-scan access. Unsupported capabilities now produce clear status messages, and exports fail rather than silently omit records when item-key resolution fails. Extracted pure export transformations and added synthetic, account-free fixtures with automated Lua tests. CI checks Lua 5.1 syntax, transformation tests, and Luacheck.
 - **Feasibility checks:** Keep fixtures free of account-specific data and avoid depending on live game APIs in automated tests.
+
+---
+
+## IDEA-015 — Highlight actionable unusual low prices on Overview
+
+- **Status:** Implemented
+- **Goal:** Make unusually cheap listings easy to spot and compare from the Overview dashboard.
+- **Scope:** Add a prominent, readable dashboard section for current buyouts flagged as unusually low. Show the item, current buyout, seven-day reference median, relative discount, available quantity, and history depth in a scannable layout consistent with flip opportunities. Estimate potential net resale profit per unit and ROI using the existing auction-house fee and rounding rules, clearly marked as estimates based on historical prices. Link each item to its detail page and provide access to the full result set.
+- **Business rules:** Include only current low-buyout anomalies that could represent a purchase below the normal market price. Exclude high buyouts, high bids, and historical-only outliers from this buying view. Label these as suspicious prices to review, not confirmed flips: acknowledging an anomaly does not change its exclusion from normal flip calculations.
+- **Implemented:** Added a dedicated paginated endpoint and a high-contrast Overview section showing only current low-buyout anomalies with positive estimated net margin. Results are ranked by after-fee unit profit, then ROI. The dashboard shows the seven-day median discount, net profit per unit, ROI, total listed quantity, and history depth, with clear stale-snapshot and supply caveats.
+- **Technical notes:** The cross-route notice remains a diagnostic review for all anomaly types; the new Overview section is the focused buying view. The anomaly endpoint returns only current low-buyout flags, sorted by after-fee unit profit and ROI. Quantity is aggregate supply across variant listings and may not all be available at the lowest price.
+- **Feasibility checks:** The existing three-day history minimum and anomaly exclusions remain in force. Potential returns are explicitly estimates, not guaranteed profit.
+
+---
+
+## IDEA-019 — Make CI feedback faster without weakening checks
+
+- **Status:** Implemented
+- **Goal:** Reduce duplicate and irrelevant GitHub Actions work while retaining the checks needed to safely merge code.
+- **Scope:** Run Qodana once per pull-request revision instead of on both feature-branch pushes and pull-request events. Use changed-file analysis for pull requests, while retaining full scans on `master` and manual runs. Detect changed components and skip unaffected backend, frontend, or add-on jobs; use a lightweight documentation check for docs-only changes. Keep an always-present aggregate required-check job that passes only when every applicable job succeeds.
+- **Implemented:** Qodana now runs on Java-changing pull requests, `master` pushes, and manual dispatches, with PR mode enabled and outdated same-branch runs canceled. CI classifies PR changes through the GitHub API, runs only affected component jobs, checks whitespace for docs-only changes, and keeps the required aggregate status successful only when every selected job passes. Non-PR runs continue to execute every component check. The IDEA-019 PR CI run passed the backend, frontend, add-on, and required aggregate jobs.
+- **Quality rules:** Preserve backend integration tests and the JaCoCo coverage gate, frontend tests and build, and add-on syntax/tests/lint whenever their component changes. Changes to CI configuration or shared build configuration must still trigger the relevant full checks.
+- **Technical notes:** Before implementation, Qodana ran on both `pull_request` and feature-branch pushes; the same Idea-012 commit ran both scans, taking 3:15 and 3:02. Pull-request Qodana used `pr-mode: false`, so it scanned beyond changed files. The docs-only Idea-018 PR still ran every CI component and took 1:03 (backend 54 s, frontend 29 s, add-on 12 s). CI already ran its component jobs in parallel and cached Maven/pnpm dependencies, so splitting the frontend job further was unlikely to shorten the critical path.
+- **Feasibility checks:** Component selection runs inside the workflow so required status checks do not remain pending. The aggregate check accounts for intentionally skipped jobs. Qodana skips docs-only changes to avoid empty-diff analysis failures and retains a manual full-scan option. Further caching or parallelism should be based on measured results.
