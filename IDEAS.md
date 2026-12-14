@@ -2,7 +2,7 @@
 
 This file lists collected ideas that are not yet implemented. Completed ideas are recorded in [archive_idea.md](archive_idea.md). Each numbered entry is independent and can be prioritized, refined, or declined on its own.
 
-**Next idea ID:** `IDEA-019`
+**Next idea ID:** `IDEA-020`
 
 ---
 
@@ -104,3 +104,14 @@ This file lists collected ideas that are not yet implemented. Completed ideas ar
 - **Business rules:** Apply existing stale-data, anomaly, history, and ROI rules. Base committed budget recommendations on buyouts; bids are uncertain and should not be treated as guaranteed purchases. Present projected profit as an estimate, not guaranteed income.
 - **Technical notes:** Prices and calculations use integer copper internally; accept/display gold without floating-point rounding errors. The add-on receives individual Auctionator entries on a completed full scan, including stack quantity and total buyout/next-bid amounts, but currently converts them to per-unit prices and aggregates them by item key. Preserve the individual price levels or auction lots in the export and database so the planner can budget against actual lot costs and quantities. The saved-database fallback exposes only an aggregate current price and quantity, so it cannot produce an equally precise budget plan.
 - **Feasibility checks:** Use listing-level data from a completed full scan for budget plans; clearly indicate when only aggregate saved-scan data is available. Decide how to handle budget changes, no affordable candidates, and ties between plans. Keep the entered budget local to this single-user installation unless cross-browser persistence becomes a requirement.
+
+---
+
+## IDEA-019 — Make CI feedback faster without weakening checks
+
+- **Status:** Collected; not implemented
+- **Goal:** Reduce duplicate and irrelevant GitHub Actions work while retaining the checks needed to safely merge code.
+- **Scope:** Run Qodana once per pull-request revision instead of on both feature-branch pushes and pull-request events. Use changed-file analysis for pull requests, while retaining full scans on `master` and manual runs. Detect changed components and skip unaffected backend, frontend, or add-on jobs; use a lightweight documentation check for docs-only changes. Keep an always-present aggregate required-check job that passes only when every applicable job succeeds.
+- **Quality rules:** Preserve backend integration tests and the JaCoCo coverage gate, frontend tests and build, and add-on syntax/tests/lint whenever their component changes. Changes to CI configuration or shared build configuration must still trigger the relevant full checks.
+- **Technical notes:** Qodana is currently triggered by `pull_request` and `push` to `feature/*`; the same Idea-012 commit ran both scans, taking 3:15 and 3:02. Pull-request Qodana sets `pr-mode: false`, so it scans beyond changed files. The docs-only Idea-018 PR still ran every CI component and took 1:03 (backend 54 s, frontend 29 s, add-on 12 s). CI already runs its component jobs in parallel and caches Maven/pnpm dependencies, so splitting the frontend job further is unlikely to shorten the current critical path.
+- **Feasibility checks:** Do not use workflow-level path filters that leave a required status pending. Implement component selection inside the workflow and account for intentionally skipped jobs in the aggregate check. Skip Qodana for docs-only changes to avoid empty-diff analysis failures; retain a manual full-scan option. Measure before introducing more caching or parallelism.
