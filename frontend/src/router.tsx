@@ -1,25 +1,4 @@
 import { createBrowserRouter } from "react-router";
-import { RootErrorBoundary, RootLayout, rootLoader } from "./app/RootLayout";
-import { RouteErrorBoundary, RouteLoading } from "./app/routeSupport";
-import { DashboardPage, dashboardLoader } from "./features/dashboard/route";
-import { FlipsPage, flipsLoader } from "./features/flips/route";
-import { ItemPage, itemLoader } from "./features/item/route";
-import { MarketPage, marketLoader } from "./features/market/route";
-import { CraftingPage, craftingLoader } from "./features/crafting/route";
+import { appRoutes } from "./app/routes";
 
-export const router = createBrowserRouter([
-  {
-    path: "/",
-    id: "root",
-    Component: RootLayout,
-    loader: rootLoader,
-    ErrorBoundary: RootErrorBoundary,
-    children: [
-      { index: true, loader: dashboardLoader, Component: DashboardPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
-      { path: "market", loader: marketLoader, Component: MarketPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
-      { path: "items/:itemKey", loader: itemLoader, Component: ItemPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
-      { path: "flips", loader: flipsLoader, Component: FlipsPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
-      { path: "crafting", loader: craftingLoader, Component: CraftingPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
-    ],
-  },
-]);
+export const router = createBrowserRouter(appRoutes);

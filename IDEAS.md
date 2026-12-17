@@ -44,15 +44,6 @@ This file lists collected ideas that are not yet implemented. Completed ideas ar
 
 ---
 
-## IDEA-013 — Add frontend route and synchronization tests
-
-- **Status:** Collected; not implemented
-- **Goal:** Cover important user flows, not only isolated shared components and helpers.
-- **Scope:** Test route loading, API failures, snapshot synchronization and progress polling, market filters, and flip/crafting pagination using mocked API responses.
-- **Feasibility checks:** Keep tests focused on observable behavior and avoid reproducing business logic inside test code.
-
----
-
 ## IDEA-016 — Show market stability and supply context for flips
 
 - **Status:** Collected; not implemented
