@@ -1,5 +1,15 @@
 # Addon Change Log
 
+## 1.1.2 — Detect summary-mode scans (2026-12-18)
+
+- Listen for Auctionator summary-mode scans and explain that listing prices require its alternate slower scan mode.
+- Clarify in the status window when the user needs to change Auctionator's scan setting.
+
+## 1.1.1 — Preserve full-scan listing prices (2026-12-17)
+
+- Prevent the aggregate saved-database export from replacing an existing full-scan export with individual listing prices.
+- Explain when the saved-database fallback is skipped because listing prices are available in the current export.
+
 ## 1.1.0 — Export Buyout price levels (2026-12-17)
 
 - Preserve quantities and total Buyout amounts for each unit-price level in full-scan exports, aggregating duplicate price levels.

@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { BudgetPlan } from "../../types";
 import { formatRoi } from "../../shared/ui/format";
+import { ItemIcon } from "../../shared/ui/ItemIcon";
+import { ItemName } from "../../shared/ui/ItemName";
 import { Price } from "../../shared/ui/Price";
 
 const BUDGET_STORAGE_KEY = "wowflipper.flipBudgetGold";
@@ -67,7 +69,7 @@ export function BudgetPlanner() {
     {error && <p className="budget-planner__message budget-planner__message--error" role="alert">{error}</p>}
     {!plan && !error && <p className="budget-planner__message">Your gold budget is remembered in this browser.</p>}
     {plan && !plan.listingPricesAvailable && <p className="budget-planner__message budget-planner__message--notice">
-      Listing prices are missing. Update the WoWFlipper add-on, run a full Auctionator scan, then sync it here.
+      This export has no individual listings. Enable Auctionator Settings → Advanced → “Use alternate slower scan mode by default”, run a new scan, and wait for WoWFlipper to say “Export complete”; then use /reload and sync it here. Summary scans and “Export saved data (no listings)” only have aggregate prices.
     </p>}
     {plan?.stale && <p className="budget-planner__message budget-planner__message--notice">
       The latest market scan is more than 24 hours old. Sync a fresh scan before planning purchases.
@@ -87,7 +89,7 @@ export function BudgetPlanner() {
           <thead><tr><th>Item</th><th className="numeric">Buyout per unit</th><th className="numeric">At this price</th>
             <th className="numeric">7-day median</th><th className="numeric">Est. net profit</th><th className="numeric">ROI</th></tr></thead>
           <tbody>{plan.recommendations.map((item) => <tr key={item.itemKey}>
-            <td><Link className="item-link" to={`/items/${encodeURIComponent(item.itemKey)}`}>{item.name}</Link></td>
+            <td><Link className="item-link" to={`/items/${encodeURIComponent(item.itemKey)}`}><ItemIcon itemId={item.itemId} iconFileId={item.iconFileId} name={item.name}/><span><ItemName name={item.name} quality={item.quality}/></span></Link></td>
             <td className="numeric"><Price copper={item.buyoutPriceCopper}/></td>
             <td className="numeric">{item.quantityAtPrice.toLocaleString("en-US")}</td>
             <td className="numeric"><Price copper={item.referencePriceCopper}/></td>

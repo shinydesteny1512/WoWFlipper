@@ -31,7 +31,7 @@ describe("BudgetPlanner", () => {
         itemId: 2770,
         name: "Copper Ore",
         quality: 1,
-        iconFileId: null,
+        iconFileId: 12345,
         buyoutPriceCopper: 800_000,
         quantityAtPrice: 3,
         referencePriceCopper: 1_000_000,
@@ -41,7 +41,7 @@ describe("BudgetPlanner", () => {
         historyDays: 7,
       }],
     });
-    render(<MemoryRouter><BudgetPlanner/></MemoryRouter>);
+    const { container } = render(<MemoryRouter><BudgetPlanner/></MemoryRouter>);
 
     // when
     await user.type(screen.getByLabelText("Gold available for flipping"), "123.45");
@@ -51,6 +51,7 @@ describe("BudgetPlanner", () => {
     await waitFor(() => expect(budgetPlan).toHaveBeenCalledWith(1_234_500));
     expect(localStorage.getItem("wowflipper.flipBudgetGold")).toBe("123.45");
     expect(await screen.findByRole("link", { name: "Copper Ore" })).toHaveAttribute("href", "/items/g%3A2770%3A123");
+    expect(container.querySelector(".item-icon img")).toHaveAttribute("src", "/api/item-icons/2770");
     expect(screen.getByText("One unit per variant")).toBeInTheDocument();
     expect(screen.getByText("12 g 0 s 0 k")).toBeInTheDocument();
   });
@@ -68,6 +69,32 @@ describe("BudgetPlanner", () => {
     // then
     expect(await screen.findByRole("alert")).toHaveTextContent("up to two decimal places");
     expect(budgetPlan).not.toHaveBeenCalled();
+  });
+
+  it("explains how to enable listing-level scan data", async () => {
+    // given
+    const user = userEvent.setup();
+    vi.spyOn(api, "budgetPlan").mockResolvedValue({
+      budgetCopper: 2_500_000,
+      investedCopper: 0,
+      remainingCopper: 2_500_000,
+      expectedProfitCopper: 0,
+      stale: false,
+      listingPricesAvailable: false,
+      searchLimited: false,
+      candidatesConsidered: 0,
+      auctionHouseCut: 0.05,
+      minimumRoi: 0.1,
+      recommendations: [],
+    });
+    render(<MemoryRouter><BudgetPlanner/></MemoryRouter>);
+
+    // when
+    await user.type(screen.getByLabelText("Gold available for flipping"), "250");
+    await user.click(screen.getByRole("button", { name: "Build plan" }));
+
+    // then
+    expect(await screen.findByText(/Use alternate slower scan mode by default/)).toBeInTheDocument();
   });
 
   it("parses gold without floating-point rounding", () => {

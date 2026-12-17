@@ -36,6 +36,11 @@ local function testAuctionatorScanTransformation()
   equal(items["p:160003"].unitPriceCopper, 1250, "bid-only unit price")
   equal(items["p:160003"].buyoutPriceLevels, nil, "bid-only listing has no buyout level")
 
+  local fullScanExport = { items = { { buyoutPriceLevels = { ["4500"] = { quantity = 2 } } } } }
+  assert(Transform.ShouldPreserveListingPriceExport(fullScanExport, "saved_database"))
+  assert(not Transform.ShouldPreserveListingPriceExport(fullScanExport, "replicate"))
+  assert(not Transform.ShouldPreserveListingPriceExport({ items = { { buyoutPriceLevels = {} } } }, "saved_database"))
+
   local samePriceItems = {}
   Transform.AddPrice(samePriceItems, "same", Transform.MakeItem(160010, nil, 100, nil, 2, 200))
   Transform.AddPrice(samePriceItems, "same", Transform.MakeItem(160010, nil, 100, nil, 3, 300))
@@ -100,6 +105,12 @@ local function testAuctionatorCompatibilityCapabilities()
       ScanComplete = "replicate_scan_complete",
       ScanFailed = "replicate_scan_failed",
     } },
+    IncrementalScan = { Events = {
+      ScanStart = "full_incremental_scan_start",
+      ScanProgress = "full_incremental_scan_progress",
+      ScanComplete = "full_incremental_scan_complete",
+      ScanFailed = "full_incremental_scan_failed",
+    } },
     Database = { db = {}, GetPriceHistory = function() return {} end },
     Constants = { SCAN_DAY_0 = 0 },
     Utilities = { DBKeyFromLink = function(_, callback) callback({ "gr:160001:7", "160001" }) end },
@@ -110,13 +121,15 @@ local function testAuctionatorCompatibilityCapabilities()
   assert(report.canResolveItemKeys)
   assert(report.canExportSavedScans)
   local receivedKind
-  local registered, failure = Compatibility.RegisterFullScanListener(function(kind)
+  local registered, failure = Compatibility.RegisterScanListener(function(kind)
     receivedKind = kind
   end, fakeAuctionator)
   assert(registered, failure)
-  equal(#registeredEvents, 4, "all available full-scan events registered")
+  equal(#registeredEvents, 8, "replicate and summary scan events registered")
   listenerAdapter:ReceiveEvent("replicate_scan_complete", {})
   equal(receivedKind, "complete", "Auctionator event normalized")
+  listenerAdapter:ReceiveEvent("full_incremental_scan_complete", {})
+  equal(receivedKind, "summary_complete", "summary mode event normalized")
 
   local keys
   Compatibility.ResolveItemKeys("item:160001::::::::", function(value) keys = value end, fakeAuctionator)

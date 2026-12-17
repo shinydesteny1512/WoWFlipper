@@ -117,6 +117,21 @@ function Transform.AddPrice(items, itemKey, item)
   end
 end
 
+function Transform.ShouldPreserveListingPriceExport(existingExport, requestedSource)
+  if requestedSource ~= "saved_database" or type(existingExport) ~= "table"
+      or type(existingExport.items) ~= "table" then
+    return false
+  end
+
+  for _, item in pairs(existingExport.items) do
+    if type(item) == "table" and type(item.buyoutPriceLevels) == "table"
+        and next(item.buyoutPriceLevels) ~= nil then
+      return true
+    end
+  end
+  return false
+end
+
 function Transform.ItemIDFromDatabaseKey(dbKey)
   if type(dbKey) ~= "string" then return nil end
   local itemID = dbKey:match("^gr:(%d+)") or dbKey:match("^g:(%d+)")

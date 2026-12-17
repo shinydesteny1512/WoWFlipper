@@ -1,5 +1,11 @@
 # Frontend Change Log
 
+## 1.6.1 — Clarify missing listing prices (2026-12-17)
+
+- Show item icons and quality styling in budget planner recommendations.
+- Explain that the saved-database export contains aggregate prices only and direct users to sync the completed full-scan export.
+- Tell users to enable Auctionator's alternate slower scan mode when listing-level prices are unavailable.
+
 ## 1.6.0 — Plan flips within a gold budget (2026-12-17)
 
 - Add an Overview budget planner with a locally remembered gold budget, selected opportunities, total investment, remaining budget, and estimated net profit.

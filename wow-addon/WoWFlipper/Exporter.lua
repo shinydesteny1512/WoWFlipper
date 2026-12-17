@@ -186,7 +186,7 @@ local function CreateStatusFrame()
   exportButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   exportButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 14, 38)
   exportButton:SetSize(272, 22)
-  exportButton:SetText("Export saved scan")
+  exportButton:SetText("Export saved data (no listings)")
   exportButton:SetScript("OnClick", function()
     if ExportExistingScan then ExportExistingScan() end
   end)
@@ -203,7 +203,8 @@ local function CreateStatusFrame()
   barBackground:SetColorTexture(0.12, 0.14, 0.17, 1)
 
   statusFrame = panel
-  SetStatus("Waiting for Auctionator scan", "Start a full scan at the auction house.", 0)
+  SetStatus("Waiting for Auctionator scan",
+      "For listing prices, enable Auctionator's alternate slower scan mode in Settings > Advanced.", 0)
   panel:Show()
   return panel
 end
@@ -410,9 +411,16 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
     CopyStoredProfessions(WOWFLIPPER_EXPORT)
     exportInProgress = false
     if exportButton then exportButton:SetEnabled(true) end
-    SetStatus("Export complete", tostring(#outputItems) .. " items saved. Type /reload to save the export.", 100)
-    Compatibility.Notify("WoWFlipper: saved " .. tostring(#outputItems)
-        .. " items. Reload or exit WoW to sync.")
+    if scanType == "saved_database" then
+      SetStatus("Saved data exported", tostring(#outputItems)
+          .. " items saved. This export has no individual listings. Type /reload to save.", 100)
+      Compatibility.Notify("WoWFlipper: aggregate prices saved. Run a full Auctionator scan and wait "
+          .. "for WoWFlipper to finish exporting listing prices.")
+    else
+      SetStatus("Export complete", tostring(#outputItems) .. " items saved. Type /reload to save the export.", 100)
+      Compatibility.Notify("WoWFlipper: saved " .. tostring(#outputItems)
+          .. " items. Reload or exit WoW to sync.")
+    end
   end
 
   local function ProcessBatch()
@@ -550,6 +558,16 @@ local function CaptureEntries(entries, scanType, addKeys)
 end
 
 local function PrepareSavedScanExport(records, latestScanDay)
+  if Transform.ShouldPreserveListingPriceExport(WOWFLIPPER_EXPORT, "saved_database") then
+    exportInProgress = false
+    if exportButton then exportButton:SetEnabled(true) end
+    SetStatus("Full-scan export preserved",
+        "Saved scan data has no individual listings. Sync the full-scan export or run another full scan.", 100)
+    Compatibility.Notify("WoWFlipper: kept the full-scan export with listing prices. "
+        .. "Saved scan data has no individual listings.")
+    return
+  end
+
   if not latestScanDay then
     exportInProgress = false
     if exportButton then exportButton:SetEnabled(true) end
@@ -678,7 +696,19 @@ ExportExistingScan = function()
 end
 
 local function ReceiveScanEvent(eventKind, scanData)
-  if eventKind == "start" then
+  if eventKind == "summary_start" then
+    SetStatus("Auctionator summary scan in progress", "This scan mode collects aggregate prices only.", 0)
+  elseif eventKind == "summary_progress" then
+    local progress = math.floor((tonumber(scanData) or 0) * 100)
+    SetStatus("Auctionator summary scan in progress", tostring(progress) .. "% complete", progress)
+  elseif eventKind == "summary_complete" then
+    SetStatus("Summary scan complete",
+        "In Auctionator Settings > Advanced, enable 'Use alternate slower scan mode by default'.", 100)
+    Compatibility.Notify("WoWFlipper: summary mode has no listing prices. Enable "
+        .. "'Use alternate slower scan mode by default', then rescan.")
+  elseif eventKind == "summary_failed" then
+    SetStatus("Auctionator summary scan failed", "Start the scan again.", 0)
+  elseif eventKind == "start" then
     SetStatus("Auctionator scan in progress", "Waiting for scan progress …", 0)
   elseif eventKind == "progress" then
     local progress = math.floor((tonumber(scanData) or 0) * 100)
@@ -713,7 +743,7 @@ frame:SetScript("OnEvent", function(self, event)
     return
   end
 
-  local registered, failure = Compatibility.RegisterFullScanListener(ReceiveScanEvent, Auctionator)
+  local registered, failure = Compatibility.RegisterScanListener(ReceiveScanEvent, Auctionator)
   if not registered then
     SetStatus("Unsupported Auctionator version", failure, 0)
     print("WoWFlipper Exporter: " .. failure)
@@ -727,7 +757,8 @@ frame:SetScript("OnEvent", function(self, event)
   elseif not report.canExportSavedScans then
     SetStatus("Saved scan export unavailable", Compatibility.DescribeMissing(report.missingSavedScanCapabilities), 0)
   else
-    SetStatus("Waiting for Auctionator scan", "Start a full scan at the auction house.", 0)
+    SetStatus("Waiting for Auctionator scan",
+        "For listing prices, enable Auctionator's alternate slower scan mode in Settings > Advanced.", 0)
   end
   print("WoWFlipper Exporter: listening for completed Auctionator full scans.")
 end)
