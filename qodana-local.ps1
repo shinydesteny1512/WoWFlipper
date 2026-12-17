@@ -22,7 +22,7 @@ if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
 $cacheDirectory = Join-Path $env:LOCALAPPDATA "JetBrains\Qodana\WoWFlipper\cache"
 New-Item -ItemType Directory -Force -Path $resultsDirectory, $cacheDirectory | Out-Null
 
-$dockerArguments = @("run", "--rm")
+$dockerArguments = @("run", "--rm", "--pull=always")
 if ($ShowReport) {
     $dockerArguments += @("-p", "127.0.0.1:4040:8080")
 }
