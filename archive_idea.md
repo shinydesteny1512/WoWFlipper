@@ -82,6 +82,16 @@ Ideas are moved here on their feature branch once implementation is complete and
 
 ---
 
+## IDEA-013 — Add frontend route and synchronization tests
+
+- **Status:** Implemented
+- **Goal:** Cover important user flows, not only isolated shared components and helpers.
+- **Scope:** Test route loading, API failures, snapshot synchronization and progress polling, market filters, and flip/crafting pagination using mocked API responses.
+- **Implemented:** Added application-flow tests using the real route loaders and components with mocked API responses. Coverage exercises market filter loading and category clearing, variant item loading, route and root API failures, flip and crafting pagination parameters, snapshot progress polling and view refresh, and failed snapshot synchronization.
+- **Feasibility checks:** Tests assert user-visible behavior and API requests without reproducing business rules in test code.
+
+---
+
 ## IDEA-014 — Isolate Auctionator and WoW API compatibility
 
 - **Status:** Implemented
