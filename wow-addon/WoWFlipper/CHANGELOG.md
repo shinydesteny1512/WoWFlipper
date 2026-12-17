@@ -1,5 +1,10 @@
 # Addon Change Log
 
+## 1.1.0 — Export Buyout price levels (2026-12-17)
+
+- Preserve quantities and total Buyout amounts for each unit-price level in full-scan exports, aggregating duplicate price levels.
+- Keep bid-only and saved-database exports compatible without inventing listing-level Buyout data.
+
 ## 1.0.9 — Show version and remember window position (2026-12-13)
 
 - Show the add-on version in the status window header.

@@ -4,6 +4,7 @@ import type { FlipPage, LowBuyoutOpportunityPage, SnapshotStatus } from "../../t
 import { FlipTable } from "../flips/FlipTable";
 import { formatDate, formatMoney, formatRoi } from "../../shared/ui/format";
 import { LowBuyoutOpportunities } from "./LowBuyoutOpportunities";
+import { BudgetPlanner } from "./BudgetPlanner";
 
 export async function dashboardLoader({ request }: { request: Request }) {
   const requestedPage = Number(new URL(request.url).searchParams.get("lowPage"));
@@ -31,6 +32,7 @@ export function DashboardPage() {
         <MetricCard label="Flip opportunities" value={flips.total.toLocaleString("en-US")} detail={`${formatRoi(flips.minimumRoi)} minimum ROI after fees`} icon="↗" tone="green"/>
         <MetricCard label="Expected profit" value={formatMoney(totalProfit)} detail="Combined potential profit per item" icon="◈" tone="gold"/>
       </section>
+      <BudgetPlanner/>
       <LowBuyoutOpportunities opportunities={lowBuyoutOpportunities} stale={snapshot.stale ?? false}
         onPageChange={(page) => setSearchParams((current) => {
           const next = new URLSearchParams(current);

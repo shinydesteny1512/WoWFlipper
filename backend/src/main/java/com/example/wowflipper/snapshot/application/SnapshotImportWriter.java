@@ -23,6 +23,7 @@ public class SnapshotImportWriter {
     private final GameRealmJpaRepository realms;
     private final MarketSnapshotJpaRepository snapshots;
     private final SnapshotItemJpaRepository items;
+    private final SnapshotBuyoutPriceLevelBatchOperations buyoutPriceLevels;
     private final DailyPriceHistoryJpaRepository history;
     private final CraftingRecipeJpaRepository craftingRecipes;
 
@@ -59,7 +60,9 @@ public class SnapshotImportWriter {
         log.info("Snapshot sync item insert started: rows={} batchSize={}", totalItems, ITEM_BATCH_SIZE);
         for (int batchStart = 0; batchStart < totalItems; batchStart += ITEM_BATCH_SIZE) {
             int batchSize = Math.min(ITEM_BATCH_SIZE, totalItems - batchStart);
-            items.insertBatch(export.snapshotId(), export.items().subList(batchStart, batchStart + batchSize));
+            List<SnapshotExport.SnapshotItem> itemBatch = export.items().subList(batchStart, batchStart + batchSize);
+            items.insertBatch(export.snapshotId(), itemBatch);
+            buyoutPriceLevels.insertBatch(export.snapshotId(), itemBatch);
 
             int processed = batchStart + batchSize;
             int percent = 65 + (int) Math.floor((processed * 20.0) / totalItems);

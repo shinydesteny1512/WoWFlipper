@@ -48,6 +48,18 @@ public class SnapshotFingerprint {
                         data.writeLong(item.buyoutPriceCopper() == null ? 0 : item.buyoutPriceCopper());
                         data.writeLong(item.bidPriceCopper() == null ? 0 : item.bidPriceCopper());
                     }
+                    if (!item.buyoutPriceLevels().isEmpty()) {
+                        data.writeUTF("buyoutPriceLevels");
+                        var priceLevels = item.buyoutPriceLevels().stream()
+                                .sorted(java.util.Comparator.comparingLong(SnapshotExport.BuyoutPriceLevel::unitBuyoutPriceCopper))
+                                .toList();
+                        data.writeInt(priceLevels.size());
+                        for (SnapshotExport.BuyoutPriceLevel level : priceLevels) {
+                            data.writeLong(level.unitBuyoutPriceCopper());
+                            data.writeLong(level.totalBuyoutPriceCopper());
+                            data.writeLong(level.quantity());
+                        }
+                    }
                 }
                 var prices = export.dailyPrices().stream()
                         .sorted(java.util.Comparator.comparing(SnapshotExport.DailyPrice::itemKey)

@@ -29,7 +29,9 @@ class SnapshotImportWriterTests {
     MarketSnapshotJpaRepository snapshots = mock(MarketSnapshotJpaRepository.class);
     when(snapshots.findById(snapshotId)).thenReturn(Optional.of(existingSnapshot));
     var writer = new SnapshotImportWriter(mock(GameRealmJpaRepository.class), snapshots,
-        mock(SnapshotItemJpaRepository.class), mock(DailyPriceHistoryJpaRepository.class),
+        mock(SnapshotItemJpaRepository.class),
+        mock(com.example.wowflipper.snapshot.infrastructure.persistence.SnapshotBuyoutPriceLevelBatchOperations.class),
+        mock(DailyPriceHistoryJpaRepository.class),
         mock(CraftingRecipeJpaRepository.class));
     var export = new SnapshotExport(1, snapshotId, "Test Realm", "16001", now,
         "full", List.of(), List.of());

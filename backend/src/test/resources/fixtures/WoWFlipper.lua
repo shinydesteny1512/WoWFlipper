@@ -13,6 +13,14 @@ WOWFLIPPER_EXPORT = {
       itemKey = "2770", itemID = 2770, name = "Copper Ore",
       classID = 7, className = "Trade Goods", subclassID = 7, subclassName = "Metal & Stone",
       quality = 1, unitPriceCopper = 8000, availableQuantity = 120,
+      buyoutPriceLevels = {
+        { unitBuyoutPriceCopper = 8000, totalBuyoutPriceCopper = 160000, quantity = 20 },
+        { unitBuyoutPriceCopper = 8500, totalBuyoutPriceCopper = 85000, quantity = 10 },
+      },
+      buyoutPriceLevels = {
+        { unitBuyoutPriceCopper = 8000, totalBuyoutPriceCopper = 160000, quantity = 20 },
+        { unitBuyoutPriceCopper = 8500, totalBuyoutPriceCopper = 85000, quantity = 10 },
+      },
       history = {
         { day = "2026-11-29", minPriceCopper = 9000, maxPriceCopper = 11000, availableQuantity = 110 },
         { day = "2026-11-30", minPriceCopper = 9200, maxPriceCopper = 11200, availableQuantity = 95 },

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SnapshotValidation {
     private static final int MAX_ITEMS = 500_000;
+    private static final int MAX_BUYOUT_PRICE_LEVELS = 2_000_000;
     private static final Instant EARLIEST_SUPPORTED = Instant.parse("2020-01-01T00:00:00Z");
 
     public void validate(SnapshotExport export) {
@@ -33,6 +34,7 @@ public class SnapshotValidation {
         }
 
         Set<String> keys = new HashSet<>();
+        int buyoutPriceLevelCount = 0;
         for (SnapshotExport.SnapshotItem item : export.items()) {
             if (!keys.add(item.itemKey())) {
                 throw new IllegalArgumentException("Snapshot contains duplicate item key: " + item.itemKey());
@@ -46,6 +48,18 @@ public class SnapshotValidation {
                     || (item.bidPriceCopper() != null && item.bidPriceCopper() <= 0)
                     || (item.buyoutPriceCopper() == null && item.bidPriceCopper() == null)) {
                 throw new IllegalArgumentException("Snapshot contains an invalid item record");
+            }
+            long listedQuantity = 0;
+            long previousPrice = 0;
+            for (SnapshotExport.BuyoutPriceLevel level : item.buyoutPriceLevels()) {
+                buyoutPriceLevelCount++;
+                if (buyoutPriceLevelCount > MAX_BUYOUT_PRICE_LEVELS || level.unitBuyoutPriceCopper() <= previousPrice
+                        || level.totalBuyoutPriceCopper() < level.unitBuyoutPriceCopper() || level.quantity() <= 0
+                        || level.quantity() > item.availableQuantity() - listedQuantity) {
+                    throw new IllegalArgumentException("Snapshot contains an invalid buyout price level or quantity");
+                }
+                previousPrice = level.unitBuyoutPriceCopper();
+                listedQuantity += level.quantity();
             }
         }
         for (SnapshotExport.DailyPrice price : export.dailyPrices()) {

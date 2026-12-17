@@ -114,6 +114,18 @@ Ideas are moved here on their feature branch once implementation is complete and
 
 ---
 
+## IDEA-018 — Plan flip recommendations within a gold budget
+
+- **Status:** Implemented
+- **Goal:** Recommend a set of affordable flips based on the amount of gold the user is willing to invest.
+- **Scope:** Add a UI to enter and retain a manual gold budget. Select eligible opportunities whose combined buyout cost stays within that budget, then show the proposed purchases, invested and remaining gold, and estimated combined net profit after auction-house fees. Optimize the selection for total estimated profit rather than simply showing every individually eligible flip. Keep recommendations advisory; do not place purchases.
+- **Business rules:** Apply existing stale-data, anomaly, history, and ROI rules. Base committed budget recommendations on buyouts; bids are uncertain and should not be treated as guaranteed purchases. Present projected profit as an estimate, not guaranteed income.
+- **Implemented:** The add-on now exports Buyout quantities and total prices aggregated by unit-price level from completed Auctionator scans. The backend imports and batch-stores those levels without changing schema version 1, then returns one eligible unit per variant under the entered budget. A bounded knapsack planner selects the combination with the highest estimated profit while applying the existing history, age, anomaly, and ROI rules. The Overview dashboard lets users enter their gold budget, remembers it in browser storage, and shows investment, remaining gold, available quantity at the selected price, and estimated net profit.
+- **Technical notes:** Saved-database fallback exports do not contain price-level data and are not used to produce budget recommendations. The planner considers up to 750 candidates and bounds its Pareto frontier at 2,000 states for predictable response time; it marks plans when either bound limits the search. Recommendations use one unit per variant and assume the displayed per-unit Buyout is available when the user purchases.
+- **Feasibility checks:** Use price-level data from a completed full scan; explain when only aggregate saved-scan data is available. Keep the entered budget local to this single-user installation. Never place purchases automatically.
+
+---
+
 ## IDEA-019 — Make CI feedback faster without weakening checks
 
 - **Status:** Implemented

@@ -21,7 +21,9 @@ class SnapshotImportServiceTests {
   private final SnapshotFingerprint fingerprint = new SnapshotFingerprint();
   private final SnapshotImportWriter writer = new SnapshotImportWriter(
       mock(GameRealmJpaRepository.class), mock(MarketSnapshotJpaRepository.class),
-      mock(SnapshotItemJpaRepository.class), mock(DailyPriceHistoryJpaRepository.class),
+      mock(SnapshotItemJpaRepository.class),
+      mock(com.example.wowflipper.snapshot.infrastructure.persistence.SnapshotBuyoutPriceLevelBatchOperations.class),
+      mock(DailyPriceHistoryJpaRepository.class),
       mock(CraftingRecipeJpaRepository.class));
   private final MarketSnapshotJpaRepository snapshots = mock(MarketSnapshotJpaRepository.class);
   private final GameRealmJpaRepository realms = mock(GameRealmJpaRepository.class);
