@@ -7,7 +7,7 @@ local function ItemIDFromLink(itemLink)
   return tonumber(itemLink:match("item:(%d+)"))
 end
 
-function Transform.MakeItem(itemID, itemLink, buyoutPriceCopper, bidPriceCopper, quantity)
+function Transform.MakeItem(itemID, itemLink, buyoutPriceCopper, bidPriceCopper, quantity, totalBuyoutPriceCopper)
   itemID = tonumber(itemID)
   quantity = tonumber(quantity) or 0
   if not itemID or itemID <= 0 or quantity <= 0 then return nil end
@@ -19,6 +19,17 @@ function Transform.MakeItem(itemID, itemLink, buyoutPriceCopper, bidPriceCopper,
   if not buyoutPriceCopper and not bidPriceCopper then return nil end
 
   local unitPriceCopper = math.min(buyoutPriceCopper or math.huge, bidPriceCopper or math.huge)
+  local buyoutPriceLevel
+  if buyoutPriceCopper then
+    totalBuyoutPriceCopper = tonumber(totalBuyoutPriceCopper) or (buyoutPriceCopper * quantity)
+    if totalBuyoutPriceCopper > 0 then
+      buyoutPriceLevel = {
+        unitBuyoutPriceCopper = buyoutPriceCopper,
+        totalBuyoutPriceCopper = totalBuyoutPriceCopper,
+        quantity = quantity,
+      }
+    end
+  end
   return {
     itemID = itemID,
     itemLink = itemLink,
@@ -26,7 +37,28 @@ function Transform.MakeItem(itemID, itemLink, buyoutPriceCopper, bidPriceCopper,
     buyoutPriceCopper = buyoutPriceCopper,
     bidPriceCopper = bidPriceCopper,
     availableQuantity = quantity,
+    buyoutPriceLevel = buyoutPriceLevel,
   }
+end
+
+local function AddBuyoutPriceLevel(existing, item)
+  local level = item.buyoutPriceLevel
+  if not level then return end
+
+  existing.buyoutPriceLevels = existing.buyoutPriceLevels or {}
+  local key = tostring(level.unitBuyoutPriceCopper)
+  local existingLevel = existing.buyoutPriceLevels[key]
+  if not existingLevel then
+    existing.buyoutPriceLevels[key] = {
+      unitBuyoutPriceCopper = level.unitBuyoutPriceCopper,
+      totalBuyoutPriceCopper = level.totalBuyoutPriceCopper,
+      quantity = level.quantity,
+    }
+    return
+  end
+
+  existingLevel.totalBuyoutPriceCopper = existingLevel.totalBuyoutPriceCopper + level.totalBuyoutPriceCopper
+  existingLevel.quantity = existingLevel.quantity + level.quantity
 end
 
 function Transform.FromAuctionatorEntry(entry)
@@ -42,15 +74,19 @@ function Transform.FromAuctionatorEntry(entry)
   local minBid = tonumber(info[8]) or 0
   local minIncrement = tonumber(info[9]) or 0
   local buyoutPrice
+  local totalBuyoutPrice
   local bidPrice
 
-  if quantity > 0 and buyout > 0 then buyoutPrice = math.ceil(buyout / quantity) end
+  if quantity > 0 and buyout > 0 then
+    buyoutPrice = math.ceil(buyout / quantity)
+    totalBuyoutPrice = buyout
+  end
   local nextBidTotal = bidAmount > 0 and (bidAmount + minIncrement) or minBid
   if quantity > 0 and nextBidTotal > 0 and (buyout <= 0 or nextBidTotal < buyout) then
     bidPrice = math.ceil(nextBidTotal / quantity)
   end
 
-  return Transform.MakeItem(itemID, itemLink, buyoutPrice, bidPrice, quantity)
+  return Transform.MakeItem(itemID, itemLink, buyoutPrice, bidPrice, quantity, totalBuyoutPrice)
 end
 
 function Transform.AddPrice(items, itemKey, item)
@@ -58,8 +94,11 @@ function Transform.AddPrice(items, itemKey, item)
   local existing = items[itemKey]
   if not existing then
     items[itemKey] = item
+    AddBuyoutPriceLevel(item, item)
     return
   end
+
+  AddBuyoutPriceLevel(existing, item)
 
   local previousUnitPrice = existing.unitPriceCopper
   existing.availableQuantity = existing.availableQuantity + item.availableQuantity

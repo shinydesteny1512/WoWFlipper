@@ -66,14 +66,27 @@ public record SnapshotExport(
             String historyAnomalyType,
             int excludedHistoryPointCount,
             Long historyAnomalyPriceCopper,
-            LocalDate historyAnomalyDay
+            LocalDate historyAnomalyDay,
+            List<BuyoutPriceLevel> buyoutPriceLevels
     ) {
+        public SnapshotItem {
+            buyoutPriceLevels = buyoutPriceLevels == null ? List.of() : List.copyOf(buyoutPriceLevels);
+        }
+
         public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
                             int subclassId, String subclassName, Integer quality, Long iconFileId,
                             long unitPriceCopper, long availableQuantity, Long buyoutPriceCopper, Long bidPriceCopper) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality, iconFileId,
+                    unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper, List.of());
+        }
+
+        public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
+                            int subclassId, String subclassName, Integer quality, Long iconFileId,
+                            long unitPriceCopper, long availableQuantity, Long buyoutPriceCopper, Long bidPriceCopper,
+                            List<BuyoutPriceLevel> buyoutPriceLevels) {
+            this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality, iconFileId,
                     unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper, null, null, null, 0,
-                    null, null, null, 0, null, null);
+                    null, null, null, 0, null, null, buyoutPriceLevels);
         }
 
         public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
@@ -81,7 +94,7 @@ public record SnapshotExport(
                             long unitPriceCopper, long availableQuantity) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality,
                     null, unitPriceCopper, availableQuantity, unitPriceCopper,
-                    null, null, null, null, 0, null, null, null, 0, null, null);
+                    null, null, null, null, 0, null, null, null, 0, null, null, List.of());
         }
 
         public SnapshotItem(String itemKey, int itemId, String name, int classId, String className,
@@ -89,7 +102,7 @@ public record SnapshotExport(
                             long unitPriceCopper, long availableQuantity) {
             this(itemKey, itemId, name, classId, className, subclassId, subclassName, quality,
                     iconFileId, unitPriceCopper, availableQuantity, unitPriceCopper,
-                    null, null, null, null, 0, null, null, null, 0, null, null);
+                    null, null, null, null, 0, null, null, null, 0, null, null, List.of());
         }
 
         public SnapshotItem withPriceAnomalies(String buyoutAnomalyType, String bidAnomalyType, Long referencePrice,
@@ -100,8 +113,11 @@ public record SnapshotExport(
                     quality, iconFileId, unitPriceCopper, availableQuantity, buyoutPriceCopper, bidPriceCopper,
                     bidAnomalyType, buyoutAnomalyType, referencePrice, historyDays, lowThreshold, highThreshold,
                     historyType, excludedHistoryCount,
-                    historyAnomalyPrice, historyAnomalyDay);
+                    historyAnomalyPrice, historyAnomalyDay, buyoutPriceLevels);
         }
+    }
+
+    public record BuyoutPriceLevel(long unitBuyoutPriceCopper, long totalBuyoutPriceCopper, long quantity) {
     }
 
     public record DailyPrice(

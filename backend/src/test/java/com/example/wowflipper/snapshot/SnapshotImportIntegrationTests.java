@@ -100,6 +100,18 @@ class SnapshotImportIntegrationTests {
     org.junit.jupiter.api.Assertions.assertTrue(flips.body().contains("\"total\":1"));
     org.junit.jupiter.api.Assertions.assertTrue(flips.body().contains("\"totalExpectedProfitCopper\":1310"));
 
+    // given: the imported snapshot contains Buyout quantities grouped by unit price
+    // when: a budget plan is requested for one gold
+    HttpResponse<String> budgetPlan = get("/api/flips/budget-plan?budgetCopper=10000");
+    // then: it recommends one affordable unit and reports the observed price-level quantity
+    assertEquals(200, budgetPlan.statusCode());
+    org.junit.jupiter.api.Assertions.assertTrue(budgetPlan.body().contains("\"investedCopper\":8000"));
+    org.junit.jupiter.api.Assertions.assertTrue(budgetPlan.body().contains("\"remainingCopper\":2000"));
+    org.junit.jupiter.api.Assertions.assertTrue(budgetPlan.body().contains("\"expectedProfitCopper\":1310"));
+    org.junit.jupiter.api.Assertions.assertTrue(budgetPlan.body().contains("\"quantityAtPrice\":20"));
+    org.junit.jupiter.api.Assertions.assertEquals(2,
+        jdbc.queryForObject("select count(*) from snapshot_buyout_price_level", Integer.class));
+
     HttpResponse<String> professions = get("/api/crafting/professions");
     assertEquals(200, professions.statusCode());
     org.junit.jupiter.api.Assertions.assertTrue(professions.body().contains("Blacksmithing"));

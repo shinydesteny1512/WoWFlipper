@@ -364,6 +364,18 @@ local function CurrentRealmName()
   return realm
 end
 
+local function CopyBuyoutPriceLevels(levelsByPrice)
+  if type(levelsByPrice) ~= "table" then return nil end
+  local levels = {}
+  for _, level in pairs(levelsByPrice) do
+    table.insert(levels, level)
+  end
+  table.sort(levels, function(left, right)
+    return left.unitBuyoutPriceCopper < right.unitBuyoutPriceCopper
+  end)
+  return levels
+end
+
 local function BuildExport(items, scanType, exportDay, completedAt, historyPointsByItemKey)
   local entries = {}
   for itemKey, item in pairs(items) do
@@ -431,6 +443,7 @@ local function BuildExport(items, scanType, exportDay, completedAt, historyPoint
             quality = quality,
             unitPriceCopper = item.unitPriceCopper,
             buyoutPriceCopper = item.buyoutPriceCopper,
+            buyoutPriceLevels = CopyBuyoutPriceLevels(item.buyoutPriceLevels),
             bidPriceCopper = item.bidPriceCopper,
             availableQuantity = item.availableQuantity,
             history = HistoryFor(itemKey, scanDay,

@@ -303,3 +303,26 @@ h2 { margin: 5px 0 0; color: #e9ebf1; font-size: 17px; }
 .history-coverage--limited { color: #f0c77e; background: #3a3020; }
 .history-coverage--partial { color: #b7c9e8; background: #252f40; }
 .history-coverage--full { color: #8dd1aa; background: #1d382b; }
+
+.budget-planner { border-color: #5b4c29; background: linear-gradient(145deg, #22231f, #191d25 72%); }
+.budget-planner__intro { max-width: 720px; margin: -4px 0 18px; color: #aab3c0; font-size: 12px; line-height: 1.55; }
+.budget-planner__badge { padding: 5px 8px; border: 1px solid #66552b; border-radius: 12px; color: #f0c77e; background: #30291c; font-size: 10px; font-weight: 700; }
+.budget-planner__form { display: grid; gap: 7px; max-width: 480px; margin-bottom: 14px; }
+.budget-planner__form label { color: #d7dce5; font-size: 11px; font-weight: 600; }
+.budget-planner__controls { display: flex; gap: 8px; }
+.budget-planner__controls input { min-width: 0; flex: 1; padding: 9px 11px; border: 1px solid #424956; border-radius: 6px; color: #f1f3f7; background: #12151b; font: inherit; }
+.budget-planner__controls input:focus { outline: 2px solid #c59d4e; outline-offset: 1px; }
+.budget-planner__message { margin: 8px 0 12px; color: #8992a0; font-size: 11px; }
+.budget-planner__message--error { color: #ff9a94; }
+.budget-planner__message--notice { padding: 10px 12px; border: 1px solid #79613a; border-radius: 6px; color: #f0c77e; background: #282319; }
+.budget-planner__summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 16px 0; }
+.budget-planner__metric { display: grid; gap: 6px; padding: 11px; border: 1px solid #343a45; border-radius: 7px; background: #191d25; }
+.budget-planner__metric > span { color: #8992a0; font-size: 10px; }
+.budget-planner__metric strong { font-size: 12px; }
+.budget-planner__profit { color: #8dd1aa; }
+.budget-planner__table { min-width: 760px; }
+.budget-planner__footnote { display: block; margin-top: 12px; color: #8992a0; font-size: 10px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .budget-planner__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .budget-planner .section-heading { align-items: flex-start; }
+}

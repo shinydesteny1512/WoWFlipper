@@ -33,4 +33,32 @@ class SnapshotFingerprintTests {
     // then
     assertEquals(firstFingerprint, reorderedFingerprint);
   }
+
+  @Test
+  void fingerprintIncludesBuyoutPriceLevelsButKeepsTheirOrderIrrelevant() {
+    // given
+    var firstLevel = new SnapshotExport.BuyoutPriceLevel(1_000, 3_000, 3);
+    var secondLevel = new SnapshotExport.BuyoutPriceLevel(1_500, 3_000, 2);
+    var item = new SnapshotExport.SnapshotItem("2770", 2770, "Copper Ore", 7,
+        "Trade Goods", 7, "Metal & Stone", 1, null, 1_000, 5, 1_000L, null,
+        List.of(firstLevel, secondLevel));
+    var reorderedItem = new SnapshotExport.SnapshotItem("2770", 2770, "Copper Ore", 7,
+        "Trade Goods", 7, "Metal & Stone", 1, null, 1_000, 5, 1_000L, null,
+        List.of(secondLevel, firstLevel));
+    var withoutLevels = new SnapshotExport.SnapshotItem("2770", 2770, "Copper Ore", 7,
+        "Trade Goods", 7, "Metal & Stone", 1, null, 1_000, 5, 1_000L, null);
+    var first = new SnapshotExport(1, "realm:scan", "Realm", "16001", Instant.parse("2026-12-06T12:00:00Z"),
+        "full", List.of(item), List.of());
+    var reordered = new SnapshotExport(1, "realm:scan", "Realm", "16001", first.completedAt(),
+        "full", List.of(reorderedItem), List.of());
+    var legacy = new SnapshotExport(1, "realm:scan", "Realm", "16001", first.completedAt(),
+        "full", List.of(withoutLevels), List.of());
+
+    // when
+    String firstFingerprint = fingerprint.sha256(first);
+
+    // then
+    assertEquals(firstFingerprint, fingerprint.sha256(reordered));
+    org.junit.jupiter.api.Assertions.assertNotEquals(firstFingerprint, fingerprint.sha256(legacy));
+  }
 }

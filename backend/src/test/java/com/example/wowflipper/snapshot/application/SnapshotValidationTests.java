@@ -106,4 +106,21 @@ class SnapshotValidationTests {
     assertTrue(itemException.getMessage().contains("item"));
     assertTrue(historyException.getMessage().contains("price"));
   }
+
+  @Test
+  void rejectsPriceLevelQuantityGreaterThanTheSnapshotQuantity() {
+    // given
+    var item = new SnapshotExport.SnapshotItem("2770", 2770, "Copper Ore", 7,
+        "Trade Goods", 7, "Metal & Stone", 1, null, 1500, 1,
+        1500L, null, List.of(new SnapshotExport.BuyoutPriceLevel(1500, 3000, 2)));
+    SnapshotExport export = new SnapshotExport(1, "realm:build:price-levels", "Realm", "16001",
+        Instant.now().minusSeconds(10), "full", List.of(item), List.of());
+
+    // when
+    IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+        () -> validation.validate(export));
+
+    // then
+    assertTrue(exception.getMessage().contains("quantity"));
+  }
 }

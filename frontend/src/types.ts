@@ -162,6 +162,35 @@ export interface FlipPage {
   minimumRoi: number;
 }
 
+export interface BudgetPlanItem {
+  itemKey: string;
+  itemId: number;
+  name: string;
+  quality: number | null;
+  iconFileId: number | null;
+  buyoutPriceCopper: number;
+  quantityAtPrice: number;
+  referencePriceCopper: number;
+  netSellPriceCopper: number;
+  expectedProfitCopper: number;
+  roi: number;
+  historyDays: number;
+}
+
+export interface BudgetPlan {
+  budgetCopper: number;
+  investedCopper: number;
+  remainingCopper: number;
+  expectedProfitCopper: number;
+  stale: boolean;
+  listingPricesAvailable: boolean;
+  searchLimited: boolean;
+  candidatesConsidered: number;
+  auctionHouseCut: number;
+  minimumRoi: number;
+  recommendations: BudgetPlanItem[];
+}
+
 export interface CraftingProfession { id: number; name: string }
 export interface CraftingCatalogSyncStatus {
   state: "idle" | "running" | "completed" | "failed";
