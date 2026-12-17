@@ -29,7 +29,20 @@ local function testAuctionatorScanTransformation()
   equal(items["160001"].unitPriceCopper, 200, "lowest eligible unit price")
   equal(items["gr:160001:7"].availableQuantity, 2, "variant key kept separate")
   equal(items["gr:160001:7"].itemID, 160001, "variant item ID")
+  equal(items["gr:160001:7"].buyoutPriceLevels["4500"].quantity, 2,
+      "buyout quantity retained at its unit price")
+  equal(items["gr:160001:7"].buyoutPriceLevels["4500"].totalBuyoutPriceCopper, 9000,
+      "total buyout retained at its unit price")
   equal(items["p:160003"].unitPriceCopper, 1250, "bid-only unit price")
+  equal(items["p:160003"].buyoutPriceLevels, nil, "bid-only listing has no buyout level")
+
+  local samePriceItems = {}
+  Transform.AddPrice(samePriceItems, "same", Transform.MakeItem(160010, nil, 100, nil, 2, 200))
+  Transform.AddPrice(samePriceItems, "same", Transform.MakeItem(160010, nil, 100, nil, 3, 300))
+  equal(samePriceItems.same.buyoutPriceLevels["100"].quantity, 5,
+      "same-price listings aggregate their quantities")
+  equal(samePriceItems.same.buyoutPriceLevels["100"].totalBuyoutPriceCopper, 500,
+      "same-price listings aggregate their total buyout")
 end
 
 local function testWindowPositionPersistence()

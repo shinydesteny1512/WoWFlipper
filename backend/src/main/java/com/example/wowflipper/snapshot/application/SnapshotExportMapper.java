@@ -2,6 +2,7 @@ package com.example.wowflipper.snapshot.application;
 
 import com.example.wowflipper.snapshot.domain.SnapshotExport;
 import com.example.wowflipper.snapshot.domain.SnapshotExport.DailyPrice;
+import com.example.wowflipper.snapshot.domain.SnapshotExport.BuyoutPriceLevel;
 import com.example.wowflipper.snapshot.domain.SnapshotExport.SnapshotItem;
 import com.example.wowflipper.snapshot.domain.SnapshotExport.CraftingProfession;
 import com.example.wowflipper.snapshot.domain.SnapshotExport.CraftingRecipe;
@@ -25,6 +26,10 @@ public class SnapshotExportMapper {
         for (Map<Object, Object> item : tables(table.get("items"), "items")) {
             String itemKey = string(item, "itemKey");
             long unitPriceCopper = longNumber(item, "unitPriceCopper");
+            List<BuyoutPriceLevel> buyoutPriceLevels = tables(item.get("buyoutPriceLevels"), "buyoutPriceLevels").stream()
+                    .map(level -> new BuyoutPriceLevel(longNumber(level, "unitBuyoutPriceCopper"),
+                            longNumber(level, "totalBuyoutPriceCopper"), longNumber(level, "quantity")))
+                    .toList();
             items.add(new SnapshotItem(
                     itemKey,
                     integer(item, "itemID"),
@@ -39,7 +44,8 @@ public class SnapshotExportMapper {
                     longNumber(item, "availableQuantity"),
                     item.containsKey("buyoutPriceCopper")
                             ? optionalLong(item.get("buyoutPriceCopper"), "buyoutPriceCopper") : unitPriceCopper,
-                    optionalLong(item.get("bidPriceCopper"), "bidPriceCopper")
+                    optionalLong(item.get("bidPriceCopper"), "bidPriceCopper"),
+                    buyoutPriceLevels
             ));
 
             for (Map<Object, Object> history : tables(item.get("history"), "history")) {

@@ -1,5 +1,10 @@
 # Frontend Change Log
 
+## 1.6.0 — Plan flips within a gold budget (2026-12-17)
+
+- Add an Overview budget planner with a locally remembered gold budget, selected opportunities, total investment, remaining budget, and estimated net profit.
+- Clearly explain when listing-level prices are unavailable, market data is stale, or bounded planning omits lower-ranked candidates.
+
 ## 1.5.0 — Highlight unusual low prices on Overview (2026-12-14)
 
 - Add a readable, paginated Overview section for current low-buyout anomalies with median discount, estimated net profit per unit, ROI, quantity, and history depth.

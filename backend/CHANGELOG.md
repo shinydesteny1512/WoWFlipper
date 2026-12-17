@@ -1,5 +1,11 @@
 # Backend Change Log
 
+## 1.6.0 — Recommend flips within a gold budget (2026-12-17)
+
+- Preserve Auctionator Buyout quantities and total prices by unit-price level in snapshots.
+- Add a budget-plan API that applies existing history, stale-data, anomaly, and ROI rules, then selects affordable one-unit-per-variant recommendations.
+- Pin the Maven Site Plugin version explicitly so IDE Maven imports resolve the same plugin as the wrapper build.
+
 ## 1.5.0 — List actionable low-buyout anomalies (2026-12-14)
 
 - Add a paginated endpoint for current low-buyout anomalies, ranked by estimated after-fee unit profit and ROI.
