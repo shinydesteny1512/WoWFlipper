@@ -70,10 +70,10 @@ The repository includes a completed scan at `backend/src/main/resources/snapshot
 
 Enable Auctionator and WoWFlipper in the AddOns list. The WoWFlipper status window opens on login and shows Auctionator scan and export progress. Use `/wowflipper show`, `/wowflipper hide`, or `/wowflipper` to control the window.
 
-- To capture new prices, run a full Auctionator scan and wait for it to complete.
-- To export Auctionator prices already saved for the newest scan day, click **Gespeicherten Scan exportieren** or run `/wowflipper export`.
+- To capture listing-level prices for the budget planner, enable Auctionator **Settings → Advanced → Use alternate slower scan mode by default**, then run a scan and wait for WoWFlipper's automatic export to finish. Its status window will say **Export complete**. Auctionator's default summary mode only collects aggregate prices.
+- The **Export saved data (no listings)** button and `/wowflipper export` export Auctionator's already-saved aggregate data. That export does not contain individual auction listings, so it cannot supply listing-level prices to the budget planner.
 - Open every profession whose recipes you want to analyze at least once; WoWFlipper captures its recipe schematics and reagent quantities while the profession window is open.
-- After scanning/exporting and opening the professions, run `/reload` or log out. WoW writes the SavedVariables file on reload/logout; then use **Snapshot synchronisieren** in the web app.
+- After the automatic full-scan export finishes and after opening any professions, run `/reload` or log out. WoW writes the SavedVariables file on reload/logout; then use **Snapshot synchronisieren** in the web app.
 
 Exports preserve Auctionator variant keys and quantities for the newest saved scan day. The timestamp uses that scan day, so old exports can be marked stale.
 

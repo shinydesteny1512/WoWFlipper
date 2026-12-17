@@ -9,6 +9,13 @@ local EVENT_CAPABILITIES = {
   { field = "ScanFailed", kind = "failed" },
 }
 
+local SUMMARY_SCAN_EVENT_CAPABILITIES = {
+  { field = "ScanStart", kind = "summary_start" },
+  { field = "ScanProgress", kind = "summary_progress" },
+  { field = "ScanComplete", kind = "summary_complete" },
+  { field = "ScanFailed", kind = "summary_failed" },
+}
+
 local function IsFunction(parent, key)
   return type(parent) == "table" and type(parent[key]) == "function"
 end
@@ -50,6 +57,18 @@ function Compatibility.Inspect(auctionator)
       end
     end
   end
+
+  local summaryEvents = type(auctionator.IncrementalScan) == "table"
+      and auctionator.IncrementalScan.Events or nil
+  if type(summaryEvents) == "table" then
+    for _, capability in ipairs(SUMMARY_SCAN_EVENT_CAPABILITIES) do
+      local eventName = summaryEvents[capability.field]
+      if type(eventName) == "string" and eventName ~= "" then
+        table.insert(report.scanEvents, eventName)
+        report.eventKinds[eventName] = capability.kind
+      end
+    end
+  end
   report.canListenForScans = #report.missingScanCapabilities == 0
 
   local database = auctionator.Database
@@ -84,7 +103,7 @@ function Compatibility.DescribeMissing(capabilities)
   return "Unsupported Auctionator capabilities: " .. table.concat(capabilities, ", ")
 end
 
-function Compatibility.RegisterFullScanListener(listener, auctionator)
+function Compatibility.RegisterScanListener(listener, auctionator)
   auctionator = auctionator or Auctionator
   local report = Compatibility.Inspect(auctionator)
   if not report.canListenForScans then
