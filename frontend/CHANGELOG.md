@@ -1,5 +1,9 @@
 # Frontend Change Log
 
+## Unreleased
+
+- Move the Flip Budget Planner from Overview to its own tab.
+
 ## 1.6.1 — Clarify missing listing prices (2026-12-17)
 
 - Show item icons and quality styling in budget planner recommendations.

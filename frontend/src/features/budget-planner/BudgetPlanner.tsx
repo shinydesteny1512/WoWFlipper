@@ -54,10 +54,8 @@ export function BudgetPlanner() {
 
   return <section className="content-card budget-planner">
     <div className="section-heading">
-      <div><div className="eyebrow">PLAN YOUR CAPITAL</div><h2>Flip budget planner</h2></div>
       <span className="budget-planner__badge">One unit per variant</span>
     </div>
-    <p className="budget-planner__intro">Set the gold you can invest. The planner selects affordable buys with the highest combined estimated profit.</p>
     <form className="budget-planner__form" onSubmit={submit}>
       <label htmlFor="flip-budget-gold">Gold available for flipping</label>
       <div className="budget-planner__controls">

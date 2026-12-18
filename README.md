@@ -79,6 +79,8 @@ Exports preserve Auctionator variant keys and quantities for the newest saved sc
 
 Flip estimates use the seven-day median low, require at least three history days, subtract a 5% auction-house cut, and require 10% ROI. Suspicious prices are excluded as documented in [Price anomalies](docs/PRICE_ANOMALIES.md); raw snapshots remain available.
 
+Open **Flip Budget Planner** in the main navigation to enter your gold budget and see recommended purchases from the latest scan.
+
 On **Crafting flips**, choose professions and optionally sync their Blizzard recipe catalog. Costs use current reagent Buyouts; resale uses the output's seven-day median. Results show supply, snapshot age, history coverage, fees, and estimated net revenue. Estimates round down to copper and are not guaranteed sales. Complete Blizzard recipes take priority; captured add-on recipes are fallback. Unsupported, ambiguous, or incomplete recipes are omitted. The add-on captures recipes while a profession is open; reload WoW before syncing.
 
 Configure anomaly thresholds with `WOWFLIPPER_ANOMALY_LOW_PRICE_FACTOR` and `WOWFLIPPER_ANOMALY_HIGH_PRICE_FACTOR`. See [Price anomalies](docs/PRICE_ANOMALIES.md) for defaults and review behavior.

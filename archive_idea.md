@@ -135,3 +135,11 @@ Ideas are moved here on their feature branch once implementation is complete and
 - **Quality rules:** Preserve backend integration tests and the JaCoCo coverage gate, frontend tests and build, and add-on syntax/tests/lint whenever their component changes. Changes to CI configuration or shared build configuration must still trigger the relevant full checks.
 - **Technical notes:** Before implementation, Qodana ran on both `pull_request` and feature-branch pushes; the same Idea-012 commit ran both scans, taking 3:15 and 3:02. Pull-request Qodana used `pr-mode: false`, so it scanned beyond changed files. The docs-only Idea-018 PR still ran every CI component and took 1:03 (backend 54 s, frontend 29 s, add-on 12 s). CI already ran its component jobs in parallel and cached Maven/pnpm dependencies, so splitting the frontend job further was unlikely to shorten the critical path.
 - **Feasibility checks:** Component selection runs inside the workflow so required status checks do not remain pending. The aggregate check accounts for intentionally skipped jobs. Qodana skips docs-only changes to avoid empty-diff analysis failures and retains a manual full-scan option. Further caching or parallelism should be based on measured results.
+
+---
+
+## IDEA-021 — Move the Flip Budget Planner to its own tab
+
+- **Status:** Implemented
+- **Scope:** Move the Flip Budget Planner from Overview to a dedicated page accessible through a “Flip Budget Planner” tab in the main navigation. Keep the existing budget input, recommendations, and item icons.
+- **Implemented:** The main navigation links to `/budget-planner`. The standalone page reuses the planner and its saved budget, and explains how to sync a first scan if no snapshot is available.

@@ -3,8 +3,8 @@ import { api } from "../../api/client";
 import type { FlipPage, LowBuyoutOpportunityPage, SnapshotStatus } from "../../types";
 import { FlipTable } from "../flips/FlipTable";
 import { formatDate, formatMoney, formatRoi } from "../../shared/ui/format";
+import { SnapshotEmptyState } from "../../shared/ui/SnapshotEmptyState";
 import { LowBuyoutOpportunities } from "./LowBuyoutOpportunities";
-import { BudgetPlanner } from "./BudgetPlanner";
 
 export async function dashboardLoader({ request }: { request: Request }) {
   const requestedPage = Number(new URL(request.url).searchParams.get("lowPage"));
@@ -26,13 +26,12 @@ export function DashboardPage() {
   const totalProfit = flips.totalExpectedProfitCopper;
   return <>
     <section className="page-heading"><div><div className="eyebrow">YOUR REALM MARKET</div><h1>Overview</h1><p>Prices and opportunities from your latest completed auction house scan.</p></div><Link to="/market" className="button button--quiet">Browse market <span>→</span></Link></section>
-    {snapshot.status === "empty" ? <div className="welcome-panel"><div className="welcome-icon">⌕</div><div><h2>Your first snapshot is missing</h2><p>Run a full Auctionator scan in WoW. Then save the SavedVariables with /reload or by logging out, and sync them here.</p></div></div> : <>
+    {snapshot.status === "empty" ? <SnapshotEmptyState/> : <>
       <section className="metric-grid">
         <MetricCard label="Scanned items" value={(snapshot.itemCount ?? 0).toLocaleString("en-US")} detail={`${snapshot.realm} · Build ${snapshot.gameBuild}`} icon="▤"/>
         <MetricCard label="Flip opportunities" value={flips.total.toLocaleString("en-US")} detail={`${formatRoi(flips.minimumRoi)} minimum ROI after fees`} icon="↗" tone="green"/>
         <MetricCard label="Expected profit" value={formatMoney(totalProfit)} detail="Combined potential profit per item" icon="◈" tone="gold"/>
       </section>
-      <BudgetPlanner/>
       <LowBuyoutOpportunities opportunities={lowBuyoutOpportunities} stale={snapshot.stale ?? false}
         onPageChange={(page) => setSearchParams((current) => {
           const next = new URLSearchParams(current);
