@@ -124,6 +124,27 @@ afterEach(() => {
 });
 
 describe("application routes and user flows", () => {
+  it("opens the budget planner in its own navigation tab", async () => {
+    const { router } = renderApp("/");
+    await screen.findByRole("heading", { name: "Overview" });
+    expect(screen.queryByLabelText("Gold available for flipping")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Flip Budget Planner" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Flip Budget Planner" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/budget-planner");
+    expect(screen.getByRole("link", { name: "Flip Budget Planner" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByLabelText("Gold available for flipping")).toBeInTheDocument();
+  });
+
+  it("explains how to get a first scan when opening the budget planner directly", async () => {
+    mockedApi.latestSnapshot.mockResolvedValue({ status: "empty" });
+    renderApp("/budget-planner");
+
+    expect(await screen.findByRole("heading", { name: "Your first snapshot is missing" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Build plan" })).not.toBeInTheDocument();
+  });
+
   it("loads market filters from the URL and preserves them when clearing categories", async () => {
     // given
     mockedApi.categories.mockResolvedValue([

@@ -2,7 +2,7 @@
 
 This file lists collected ideas that are not yet implemented. Completed ideas are recorded in [archive_idea.md](archive_idea.md). Each numbered entry is independent and can be prioritized, refined, or declined on its own.
 
-**Next idea ID:** `IDEA-020`
+**Next idea ID:** `IDEA-022`
 
 ---
 

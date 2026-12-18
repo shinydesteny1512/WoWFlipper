@@ -6,6 +6,7 @@ import { FlipsPage, flipsLoader } from "../features/flips/route";
 import { ItemPage, itemLoader } from "../features/item/route";
 import { MarketPage, marketLoader } from "../features/market/route";
 import { CraftingPage, craftingLoader } from "../features/crafting/route";
+import { BudgetPlannerPage } from "../features/budget-planner/route";
 
 export const appRoutes: RouteObject[] = [
   {
@@ -20,6 +21,7 @@ export const appRoutes: RouteObject[] = [
       { path: "market", loader: marketLoader, Component: MarketPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
       { path: "items/:itemKey", loader: itemLoader, Component: ItemPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
       { path: "flips", loader: flipsLoader, Component: FlipsPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
+      { path: "budget-planner", Component: BudgetPlannerPage, ErrorBoundary: RouteErrorBoundary },
       { path: "crafting", loader: craftingLoader, Component: CraftingPage, ErrorBoundary: RouteErrorBoundary, HydrateFallback: RouteLoading },
     ],
   },

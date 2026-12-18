@@ -1,10 +1,20 @@
-import { isRouteErrorResponse, Link, Outlet, useLoaderData, useLocation, useRevalidator, useRouteError } from "react-router";
+import { isRouteErrorResponse, Link, NavLink, Outlet, useLoaderData, useLocation, useRevalidator, useRouteError } from "react-router";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { SnapshotStatus, SnapshotSyncProgress } from "../types";
 import { ErrorState } from "../shared/ui/ErrorState";
 import { SnapshotBadge } from "../shared/ui/SnapshotBadge";
 import { PriceAnomalyNotice } from "../features/market/PriceAnomalyNotice";
+
+const pageNames: Record<string, string> = {
+  "": "Overview",
+  market: "Market",
+  items: "Item",
+  flips: "Flip opportunities",
+  "budget-planner": "Flip Budget Planner",
+  crafting: "Crafting flips",
+};
+
 export async function rootLoader() {
   return { snapshot: await api.latestSnapshot() };
 }
@@ -92,21 +102,23 @@ function SnapshotSyncButton() {
 
 export function RootLayout() {
   const { snapshot } = useLoaderData() as { snapshot: SnapshotStatus };
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const section = pathname.split("/")[1];
   return <div className="app-shell">
     <aside className="sidebar">
       <Link to="/" className="brand"><span className="brand-mark">W</span><span>WoW<span className="brand-accent">Flipper</span><small>MARKET INTELLIGENCE</small></span></Link>
       <div className="nav-label">AUCTION HOUSE</div>
       <nav className="main-nav" aria-label="Main navigation">
-        <Link className={location.pathname === "/" ? "nav-link active" : "nav-link"} to="/"><span>◫</span>Overview</Link>
-        <Link className={location.pathname.startsWith("/market") || location.pathname.startsWith("/items") ? "nav-link active" : "nav-link"} to="/market"><span>▤</span>Browse market</Link>
-        <Link className={location.pathname === "/flips" ? "nav-link active" : "nav-link"} to="/flips"><span>↗</span>Flip opportunities</Link>
-        <Link className={location.pathname === "/crafting" ? "nav-link active" : "nav-link"} to="/crafting"><span>⚒</span>Crafting flips</Link>
+        <Link className={pathname === "/" ? "nav-link active" : "nav-link"} to="/"><span>◫</span>Overview</Link>
+        <Link className={section === "market" || section === "items" ? "nav-link active" : "nav-link"} to="/market"><span>▤</span>Browse market</Link>
+        <Link className={pathname === "/flips" ? "nav-link active" : "nav-link"} to="/flips"><span>↗</span>Flip opportunities</Link>
+        <NavLink className="nav-link" to="/budget-planner" end><span aria-hidden="true">◈</span>Flip Budget Planner</NavLink>
+        <Link className={pathname === "/crafting" ? "nav-link active" : "nav-link"} to="/crafting"><span>⚒</span>Crafting flips</Link>
       </nav>
       <div className="sidebar-footer"><div className="connection-indicator"><span className="status-dot"/>Local database</div><small>Available on this PC only</small></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumb">WoWFlipper <span>/</span> {location.pathname === "/" ? "Overview" : location.pathname.startsWith("/market") ? "Market" : location.pathname.startsWith("/items") ? "Item" : "Flip opportunities"}</div><div className="topbar-right"><SnapshotBadge snapshot={snapshot}/><SnapshotSyncButton/></div></header>
+      <header className="topbar"><div className="breadcrumb">WoWFlipper <span>/</span> {pageNames[section]}</div><div className="topbar-right"><SnapshotBadge snapshot={snapshot}/><SnapshotSyncButton/></div></header>
       <PriceAnomalyNotice realm={snapshot.realm ?? ""} anomalyCount={snapshot.priceAnomalyCount ?? 0}
         insufficientHistoryItemCount={snapshot.insufficientHistoryItemCount ?? 0} anomalies={snapshot.priceAnomalies ?? []}/>
       <div className="page-content"><Outlet /></div>
